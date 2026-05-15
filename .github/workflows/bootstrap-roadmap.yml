@@ -1,0 +1,412 @@
+name: Bootstrap Roadmap Milestones and Issues
+
+on:
+  workflow_dispatch:
+    inputs:
+      member_a_username:
+        description: "GitHub username for Member A (Infrastructure Lead)"
+        required: true
+        type: string
+      member_b_username:
+        description: "GitHub username for Member B (Application & Automation Lead)"
+        required: true
+        type: string
+      member_c_username:
+        description: "GitHub username for Member C (Observability & Documentation Lead)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create roadmap labels, milestones, and issues
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          MEMBER_A: ${{ inputs.member_a_username }}
+          MEMBER_B: ${{ inputs.member_b_username }}
+          MEMBER_C: ${{ inputs.member_c_username }}
+        run: |
+          python3 <<'PY'
+          import json
+          import os
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          API = "https://api.github.com"
+          REPO = os.environ["REPO"]
+          TOKEN = os.environ["GH_TOKEN"]
+
+          MEMBERS = {
+              "A": os.environ["MEMBER_A"].strip(),
+              "B": os.environ["MEMBER_B"].strip(),
+              "C": os.environ["MEMBER_C"].strip(),
+          }
+
+          def request(method, path, data=None):
+              url = f"{API}{path}"
+              headers = {
+                  "Authorization": f"Bearer {TOKEN}",
+                  "Accept": "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "User-Agent": "roadmap-bootstrap-workflow",
+              }
+              payload = None
+              if data is not None:
+                  payload = json.dumps(data).encode("utf-8")
+                  headers["Content-Type"] = "application/json"
+              req = urllib.request.Request(url, data=payload, headers=headers, method=method)
+              try:
+                  with urllib.request.urlopen(req) as resp:
+                      raw = resp.read().decode("utf-8")
+                      return resp.status, json.loads(raw) if raw else None
+              except urllib.error.HTTPError as e:
+                  raw = e.read().decode("utf-8") if e.fp else ""
+                  try:
+                      body = json.loads(raw) if raw else {"message": str(e)}
+                  except json.JSONDecodeError:
+                      body = {"message": raw or str(e)}
+                  return e.code, body
+
+          def get_assignable_users(users):
+              assignable = []
+              for user in users:
+                  if not user:
+                      continue
+                  status, _ = request("GET", f"/repos/{REPO}/assignees/{urllib.parse.quote(user)}")
+                  if status == 204:
+                      assignable.append(user)
+                  else:
+                      print(f"::warning::User '{user}' is not assignable in {REPO}; issue will be created without this assignee.")
+              return assignable
+
+          def ensure_label(name, color, description):
+              status, _ = request("GET", f"/repos/{REPO}/labels/{urllib.parse.quote(name)}")
+              if status == 200:
+                  return
+              status, body = request(
+                  "POST",
+                  f"/repos/{REPO}/labels",
+                  {"name": name, "color": color, "description": description},
+              )
+              if status not in (201, 422):
+                  raise RuntimeError(f"Failed to create label '{name}': {status} {body}")
+
+          def list_milestones():
+              status, body = request("GET", f"/repos/{REPO}/milestones?state=all&per_page=100")
+              if status != 200:
+                  raise RuntimeError(f"Failed to list milestones: {status} {body}")
+              return body
+
+          def get_or_create_milestone(title, due_on, description):
+              for m in list_milestones():
+                  if m.get("title") == title:
+                      status, body = request(
+                          "PATCH",
+                          f"/repos/{REPO}/milestones/{m['number']}",
+                          {
+                              "title": title,
+                              "state": "open",
+                              "description": description,
+                              "due_on": due_on,
+                          },
+                      )
+                      if status != 200:
+                          raise RuntimeError(f"Failed to update milestone '{title}': {status} {body}")
+                      return body["number"]
+
+              status, body = request(
+                  "POST",
+                  f"/repos/{REPO}/milestones",
+                  {"title": title, "description": description, "due_on": due_on},
+              )
+              if status != 201:
+                  raise RuntimeError(f"Failed to create milestone '{title}': {status} {body}")
+              return body["number"]
+
+          def list_issues():
+              status, body = request("GET", f"/repos/{REPO}/issues?state=all&per_page=100")
+              if status != 200:
+                  raise RuntimeError(f"Failed to list issues: {status} {body}")
+              return [i for i in body if "pull_request" not in i]
+
+          def owner_to_assignees(owner):
+              if owner == "ALL":
+                  return [MEMBERS["A"], MEMBERS["B"], MEMBERS["C"]]
+              return [MEMBERS[owner]]
+
+          def create_or_update_issue(existing_by_title, item, milestone_number):
+              desired_assignees = get_assignable_users(owner_to_assignees(item["owner"]))
+              payload = {
+                  "title": item["title"],
+                  "body": item["body"],
+                  "milestone": milestone_number,
+                  "labels": item["labels"],
+                  "assignees": desired_assignees,
+              }
+
+              existing = existing_by_title.get(item["title"])
+              if existing:
+                  status, body = request("PATCH", f"/repos/{REPO}/issues/{existing['number']}", payload)
+                  if status != 200:
+                      raise RuntimeError(f"Failed to update issue '{item['title']}': {status} {body}")
+                  print(f"Updated issue #{body['number']}: {item['title']}")
+              else:
+                  status, body = request("POST", f"/repos/{REPO}/issues", payload)
+                  if status != 201:
+                      raise RuntimeError(f"Failed to create issue '{item['title']}': {status} {body}")
+                  print(f"Created issue #{body['number']}: {item['title']}")
+
+          labels = [
+              ("phase-1", "1d76db", "Prerequisites and setup tasks"),
+              ("m1-architecture", "5319e7", "Milestone 1: Architecture & Cluster"),
+              ("m2-containerization", "0052cc", "Milestone 2: Containerization"),
+              ("m3-helm-automation", "0e8a16", "Milestone 3: Helm & Automation"),
+              ("m4-advanced-features", "d73a4a", "Milestone 4: Networking/Storage/Security/Monitoring"),
+              ("m5-testing", "fbca04", "Milestone 5: Integration & Testing"),
+              ("m6-docs-defense", "b60205", "Milestone 6: Documentation & Defense"),
+              ("member-a", "0366d6", "Infrastructure Lead tasks"),
+              ("member-b", "0e8a16", "Application & Automation Lead tasks"),
+              ("member-c", "6f42c1", "Observability & Documentation Lead tasks"),
+              ("team-sync", "bfd4f2", "Collaborative team tasks"),
+          ]
+
+          for label in labels:
+              ensure_label(*label)
+
+          milestones = [
+              {
+                  "title": "Phase 1: Prerequisites",
+                  "due_on": "2026-05-22T23:59:59Z",
+                  "description": "Core concepts review, tools installation, environment setup, and role alignment.",
+                  "issues": [
+                      {
+                          "title": "[Phase 1] Environment setup and repo structure",
+                          "owner": "ALL",
+                          "labels": ["phase-1", "team-sync"],
+                          "body": "## Goal\nPrepare the working environment for all members.\n\n## Tasks\n- Create and validate folder structure: `/docs`, `/manifests`, `/helm-charts`, `/dockerfiles`, `/scripts`, `/presentation`\n- Verify local cluster tooling (`kubectl`, Helm, Minikube/kind/k3d)\n- Share setup notes in repository docs\n\n## Done when\n- All members confirm local environment readiness.",
+                      },
+                      {
+                          "title": "[Phase 1] Draft high-level architecture diagram",
+                          "owner": "A",
+                          "labels": ["phase-1", "member-a"],
+                          "body": "## Goal\nProduce the initial architecture diagram for review.\n\n## Tasks\n- Draft control-plane/worker-node layout\n- Include core networking and storage components\n- Upload source and exported image/PDF to docs folder\n\n## Done when\n- Diagram is reviewed by all team members.",
+                      },
+                      {
+                          "title": "[Phase 1] Prepare report and presentation templates",
+                          "owner": "C",
+                          "labels": ["phase-1", "member-c"],
+                          "body": "## Goal\nPrepare documentation assets for all milestones.\n\n## Tasks\n- Create report chapter skeleton\n- Create presentation template theme\n- Add placeholders for diagrams/screenshots\n\n## Done when\n- Templates are available in the repository.",
+                      },
+                  ],
+              },
+              {
+                  "title": "M1: Architecture & Cluster",
+                  "due_on": "2026-05-28T23:59:59Z",
+                  "description": "Design and provision Kubernetes infrastructure with Rancher.",
+                  "issues": [
+                      {
+                          "title": "[M1] Design and provision Kubernetes cluster",
+                          "owner": "A",
+                          "labels": ["m1-architecture", "member-a"],
+                          "body": "## Goal\nDeliver a working multi-node cluster architecture.\n\n## Tasks\n- Finalize architecture design\n- Provision control-plane and worker nodes\n- Install Kubernetes and validate node readiness\n\n## Done when\n- Cluster is stable and documented.",
+                      },
+                      {
+                          "title": "[M1] Install Rancher and configure team access",
+                          "owner": "A",
+                          "labels": ["m1-architecture", "member-a"],
+                          "body": "## Goal\nEnable team cluster management using Rancher.\n\n## Tasks\n- Install Rancher\n- Configure projects/namespaces\n- Share kubeconfig access for all members\n\n## Done when\n- All members can access cluster via Rancher and kubectl.",
+                      },
+                      {
+                          "title": "[M1] Select university applications and define requirements",
+                          "owner": "B",
+                          "labels": ["m1-architecture", "member-b"],
+                          "body": "## Goal\nSelect 2–3 target applications and define deployment constraints.\n\n## Tasks\n- Choose candidate applications\n- Document ports, env vars, DB needs, storage needs\n- Add requirements document to `/docs`\n\n## Done when\n- Team signs off on application scope.",
+                      },
+                      {
+                          "title": "[M1] Set up report chapter structure and slide master",
+                          "owner": "C",
+                          "labels": ["m1-architecture", "member-c"],
+                          "body": "## Goal\nPrepare polished report/presentation assets for project continuity.\n\n## Tasks\n- Create final chapter outline\n- Create slide deck theme and section placeholders\n- Add visual style guide\n\n## Done when\n- Assets are reusable for all later milestones.",
+                      },
+                      {
+                          "title": "[M1] Team sync: validate test pod deployment access",
+                          "owner": "ALL",
+                          "labels": ["m1-architecture", "team-sync"],
+                          "body": "## Goal\nEnsure every member can deploy to cluster by May 28 evening.\n\n## Tasks\n- Each member deploys a test pod\n- Verify logs and pod status\n- Record blockers and resolutions\n\n## Done when\n- Team confirms deployment readiness.",
+                      },
+                  ],
+              },
+              {
+                  "title": "M2: Containerization",
+                  "due_on": "2026-06-03T23:59:59Z",
+                  "description": "Dockerize selected apps and deploy basic manifests.",
+                  "issues": [
+                      {
+                          "title": "[M2] Create Dockerfiles and publish images",
+                          "owner": "B",
+                          "labels": ["m2-containerization", "member-b"],
+                          "body": "## Goal\nContainerize selected apps with production-minded Dockerfiles.\n\n## Tasks\n- Write Dockerfiles (prefer multi-stage)\n- Build and push images to registry\n- Track image tags in docs\n\n## Done when\n- Images are versioned and pullable by cluster.",
+                      },
+                      {
+                          "title": "[M2] Deploy baseline Kubernetes manifests",
+                          "owner": "B",
+                          "labels": ["m2-containerization", "member-b"],
+                          "body": "## Goal\nRun apps in Kubernetes using initial Deployment and Service manifests.\n\n## Tasks\n- Create manifests in `/manifests`\n- Deploy with `kubectl apply`\n- Validate app endpoints\n\n## Done when\n- All selected apps run in cluster.",
+                      },
+                      {
+                          "title": "[M2] Support networking and private registry setup",
+                          "owner": "A",
+                          "labels": ["m2-containerization", "member-a"],
+                          "body": "## Goal\nStabilize networking and image pull behavior.\n\n## Tasks\n- Validate inter-pod networking\n- Configure registry access/imagePullSecrets (if needed)\n- Tune resource requests/limits guidance\n\n## Done when\n- Deployments pull images reliably and communicate correctly.",
+                      },
+                      {
+                          "title": "[M2] Document containerization chapter (first 5–8 pages)",
+                          "owner": "C",
+                          "labels": ["m2-containerization", "member-c"],
+                          "body": "## Goal\nCapture containerization process for report quality.\n\n## Tasks\n- Document build/deploy workflow\n- Add screenshots and evidence\n- Draft chapter text in report\n\n## Done when\n- First report section is review-ready.",
+                      },
+                  ],
+              },
+              {
+                  "title": "M3: Helm & Automation",
+                  "due_on": "2026-06-09T23:59:59Z",
+                  "description": "Convert manifests to Helm charts and automate releases.",
+                  "issues": [
+                      {
+                          "title": "[M3] Convert manifests to Helm charts",
+                          "owner": "B",
+                          "labels": ["m3-helm-automation", "member-b"],
+                          "body": "## Goal\nCreate maintainable Helm charts for all apps.\n\n## Tasks\n- Build chart(s) in `/helm-charts`\n- Parameterize with `values.yaml`\n- Validate install/upgrade/rollback\n\n## Done when\n- Helm deployment replaces manual manifests.",
+                      },
+                      {
+                          "title": "[M3] Configure Rancher Helm workflows and namespace quotas",
+                          "owner": "A",
+                          "labels": ["m3-helm-automation", "member-a"],
+                          "body": "## Goal\nOperationalize Helm deployments through Rancher governance.\n\n## Tasks\n- Validate Rancher Apps/Marketplace workflow\n- Configure resource quotas and limits\n- Document policy choices\n\n## Done when\n- Helm operations are repeatable and governed.",
+                      },
+                      {
+                          "title": "[M3] Document automation chapter and capture demo assets",
+                          "owner": "C",
+                          "labels": ["m3-helm-automation", "member-c"],
+                          "body": "## Goal\nProduce report content and media for deployment automation.\n\n## Tasks\n- Write Helm architecture documentation\n- Capture deployment demo GIFs/videos\n- Add release process steps to report\n\n## Done when\n- Automation chapter is complete and reusable in slides.",
+                      },
+                  ],
+              },
+              {
+                  "title": "M4: Advanced Features",
+                  "due_on": "2026-06-15T23:59:59Z",
+                  "description": "Implement networking, security, storage, monitoring, and logging.",
+                  "issues": [
+                      {
+                          "title": "[M4] Deploy ingress, TLS, and restrictive network policies",
+                          "owner": "A",
+                          "labels": ["m4-advanced-features", "member-a"],
+                          "body": "## Goal\nProvide secure, segmented, HTTPS application exposure.\n\n## Tasks\n- Install/configure Ingress controller\n- Configure TLS (cert-manager or self-signed)\n- Implement restrictive NetworkPolicies\n\n## Done when\n- Apps are reachable over HTTPS with traffic segmentation.",
+                      },
+                      {
+                          "title": "[M4] Configure RBAC and image/security controls",
+                          "owner": "A",
+                          "labels": ["m4-advanced-features", "member-a"],
+                          "body": "## Goal\nHarden cluster security posture.\n\n## Tasks\n- Define RBAC roles\n- Enforce pod security standards\n- Add image vulnerability scanning process\n\n## Done when\n- Security controls are documented and enforceable.",
+                      },
+                      {
+                          "title": "[M4] Implement persistent storage and backup strategy",
+                          "owner": "B",
+                          "labels": ["m4-advanced-features", "member-b"],
+                          "body": "## Goal\nGuarantee data persistence and recovery readiness.\n\n## Tasks\n- Configure StorageClass + PVC/PV flow\n- Use StatefulSet where appropriate\n- Implement and test backup strategy\n\n## Done when\n- Data survives pod rescheduling and backup is proven.",
+                      },
+                      {
+                          "title": "[M4] Deploy monitoring and logging stacks",
+                          "owner": "C",
+                          "labels": ["m4-advanced-features", "member-c"],
+                          "body": "## Goal\nProvide observability for cluster and applications.\n\n## Tasks\n- Deploy Prometheus + Grafana\n- Deploy logging stack (EFK or Loki-based)\n- Build dashboards and basic alerting rules\n\n## Done when\n- Metrics and logs are queryable and dashboarded.",
+                      },
+                      {
+                          "title": "[M4] Team sync: full integration test",
+                          "owner": "ALL",
+                          "labels": ["m4-advanced-features", "team-sync"],
+                          "body": "## Goal\nVerify all advanced features operate together by June 15.\n\n## Tasks\n- Execute cross-component test scenarios\n- Validate ingress + storage + observability integration\n- Record and prioritize defects\n\n## Done when\n- System passes integrated validation.",
+                      },
+                  ],
+              },
+              {
+                  "title": "M5: Integration & Testing",
+                  "due_on": "2026-06-19T23:59:59Z",
+                  "description": "Run reliability/load/recovery testing and optimize.",
+                  "issues": [
+                      {
+                          "title": "[M5] Lead chaos and resilience testing",
+                          "owner": "C",
+                          "labels": ["m5-testing", "member-c"],
+                          "body": "## Goal\nValidate self-healing and alerting behavior.\n\n## Tasks\n- Delete pods and verify recovery\n- Validate alert firing and notification flow\n- Document pass/fail outcomes\n\n## Done when\n- Resilience findings are captured with evidence.",
+                      },
+                      {
+                          "title": "[M5] Perform load testing and scaling analysis",
+                          "owner": "B",
+                          "labels": ["m5-testing", "member-b"],
+                          "body": "## Goal\nQuantify application scaling behavior under load.\n\n## Tasks\n- Run load tests (`hey`/`ab` or equivalent)\n- Measure latency/throughput\n- Validate HPA behavior\n\n## Done when\n- Performance benchmarks are documented.",
+                      },
+                      {
+                          "title": "[M5] Simulate node failure and recovery",
+                          "owner": "A",
+                          "labels": ["m5-testing", "member-a"],
+                          "body": "## Goal\nDemonstrate disaster-recovery readiness.\n\n## Tasks\n- Simulate worker node failure\n- Verify workload rescheduling and service continuity\n- Measure recovery time\n\n## Done when\n- Recovery procedure and timings are documented.",
+                      },
+                      {
+                          "title": "[M5] Compile testing report and resolved issues",
+                          "owner": "ALL",
+                          "labels": ["m5-testing", "team-sync"],
+                          "body": "## Goal\nProduce a consolidated testing and optimization report.\n\n## Tasks\n- Aggregate pass/fail results and metrics\n- List defects and fixes\n- Finalize lessons learned section\n\n## Done when\n- Testing chapter is complete and reviewed.",
+                      },
+                  ],
+              },
+              {
+                  "title": "M6: Documentation & Defense",
+                  "due_on": "2026-06-24T23:59:59Z",
+                  "description": "Finalize report, slides, rehearsals, and defense readiness.",
+                  "issues": [
+                      {
+                          "title": "[M6] Finalize technical report (20–50 pages)",
+                          "owner": "C",
+                          "labels": ["m6-docs-defense", "member-c"],
+                          "body": "## Goal\nDeliver polished final report by June 24.\n\n## Tasks\n- Complete all report chapters\n- Ensure references/appendices are included\n- Export and verify final PDF quality\n\n## Done when\n- Final report is submitted on time.",
+                      },
+                      {
+                          "title": "[M6] Prepare stable live demo and backup highlight reel",
+                          "owner": "A",
+                          "labels": ["m6-docs-defense", "member-a"],
+                          "body": "## Goal\nGuarantee defense demo readiness with fallback assets.\n\n## Tasks\n- Validate cluster/demo environment stability\n- Prepare backup video/highlight reel\n- Draft infrastructure-focused Q&A answers\n\n## Done when\n- Demo can be executed or recovered under failure.",
+                      },
+                      {
+                          "title": "[M6] Prepare demo script and application-focused Q&A",
+                          "owner": "B",
+                          "labels": ["m6-docs-defense", "member-b"],
+                          "body": "## Goal\nEnsure concise, rehearsed demonstration narrative.\n\n## Tasks\n- Write timed demo script\n- Cover Helm upgrade, scaling, and logs flow\n- Draft application and migration Q&A answers\n\n## Done when\n- Script supports a reliable 15-minute presentation.",
+                      },
+                      {
+                          "title": "[M6] Execute rehearsal schedule (Jun 22, 23, 24)",
+                          "owner": "ALL",
+                          "labels": ["m6-docs-defense", "team-sync"],
+                          "body": "## Goal\nRun full rehearsals and final polish before deadline.\n\n## Tasks\n- Jun 22: internal dry-run (timed)\n- Jun 23: dress rehearsal + Q&A simulation\n- Jun 24: final polish and submission checks\n\n## Done when\n- Team is defense-ready for June 25 at 10:00 AM.",
+                      },
+                  ],
+              },
+          ]
+
+          existing_issues = list_issues()
+          existing_by_title = {i["title"]: i for i in existing_issues}
+
+          for ms in milestones:
+              ms_number = get_or_create_milestone(ms["title"], ms["due_on"], ms["description"])
+              for issue in ms["issues"]:
+                  create_or_update_issue(existing_by_title, issue, ms_number)
+
+          print("Roadmap bootstrap completed successfully.")
+          PY
