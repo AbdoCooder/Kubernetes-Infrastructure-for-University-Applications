@@ -1,0 +1,73 @@
+flowchart TB
+    users["Students, Faculty, and Staff"] --> network["Campus Network / Internet"]
+    network --> edge["DNS + Firewall + Load Balancer"]
+    edge --> ingress
+
+    subgraph cluster["University Kubernetes Cluster"]
+        direction TB
+
+        subgraph controlplane["Control Plane Node"]
+            apiserver["kube-apiserver"]
+            scheduler["kube-scheduler"]
+            controller["kube-controller-manager"]
+            etcd["etcd"]
+        end
+
+        subgraph networking["Core Networking Components"]
+            ingress["Ingress Controller"]
+            cni["CNI Plugin\nPod Networking"]
+            kubeproxy["kube-proxy\nService Routing"]
+            coredns["CoreDNS\nService Discovery"]
+        end
+
+        subgraph workera["Worker Node A"]
+            kubeleta["kubelet + container runtime"]
+            appsa["University Application Pods"]
+            svca["Cluster Services / APIs"]
+        end
+
+        subgraph workerb["Worker Node B"]
+            kubeletb["kubelet + container runtime"]
+            appsb["Background Jobs / Supporting Pods"]
+            svcb["Databases or stateful workloads"]
+        end
+
+        subgraph storage["Persistent Storage Components"]
+            csi["CSI Driver + StorageClass"]
+            pvc["PersistentVolumeClaims"]
+            pv["PersistentVolumes"]
+        end
+    end
+
+    apiserver --> scheduler
+    apiserver --> controller
+    apiserver --> etcd
+    apiserver --> kubeleta
+    apiserver --> kubeletb
+
+    ingress --> appsa
+    ingress --> appsb
+    cni --> appsa
+    cni --> appsb
+    kubeproxy --> svca
+    kubeproxy --> svcb
+    coredns --> svca
+    coredns --> svcb
+
+    pvc --> appsa
+    pvc --> appsb
+    csi --> pvc
+    pv --> csi
+    pv --> backend["Shared Storage Backend\nNFS / NAS / SAN / Cloud Disk"]
+
+    classDef edge fill:#f3f4f6,stroke:#4b5563,color:#111827;
+    classDef plane fill:#dbeafe,stroke:#2563eb,color:#111827;
+    classDef networkcomp fill:#dcfce7,stroke:#16a34a,color:#111827;
+    classDef worker fill:#fef3c7,stroke:#d97706,color:#111827;
+    classDef storagecomp fill:#fce7f3,stroke:#db2777,color:#111827;
+
+    class users,network,edge edge;
+    class apiserver,scheduler,controller,etcd plane;
+    class ingress,cni,kubeproxy,coredns networkcomp;
+    class kubeleta,appsa,svca,kubeletb,appsb,svcb worker;
+    class csi,pvc,pv,backend storagecomp;
