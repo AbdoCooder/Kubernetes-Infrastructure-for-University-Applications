@@ -1,0 +1,102 @@
+# Test pod used by each team member to verify deployment access.
+# Apply with: kubectl apply -f manifests/test-pod.yaml -n team-test
+# The MEMBER_NAME env var is overridden per member by test-deployment.sh.
+
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-test
+  labels:
+    purpose: deployment-readiness
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: test-pod-config
+  namespace: team-test
+data:
+  index.html: |
+    <!DOCTYPE html>
+    <html>
+    <head><title>University K8s – Deployment Test</title></head>
+    <body>
+      <h1>Deployment test successful</h1>
+      <p>Member: <strong>MEMBER_PLACEHOLDER</strong></p>
+      <p>Cluster: university-cluster</p>
+    </body>
+    </html>
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: test-pod-MEMBER_PLACEHOLDER
+  namespace: team-test
+  labels:
+    app: test-pod
+    member: MEMBER_PLACEHOLDER
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: test-pod
+      member: MEMBER_PLACEHOLDER
+  template:
+    metadata:
+      labels:
+        app: test-pod
+        member: MEMBER_PLACEHOLDER
+    spec:
+      containers:
+      - name: web
+        image: nginx:alpine
+        ports:
+        - containerPort: 80
+        env:
+        - name: MEMBER_NAME
+          value: "MEMBER_PLACEHOLDER"
+        - name: CLUSTER_NAME
+          value: "university-cluster"
+        volumeMounts:
+        - name: html
+          mountPath: /usr/share/nginx/html
+        resources:
+          requests:
+            cpu: "50m"
+            memory: "32Mi"
+          limits:
+            cpu: "100m"
+            memory: "64Mi"
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 3
+          periodSeconds: 5
+      volumes:
+      - name: html
+        configMap:
+          name: test-pod-config
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: test-svc-MEMBER_PLACEHOLDER
+  namespace: team-test
+spec:
+  selector:
+    app: test-pod
+    member: MEMBER_PLACEHOLDER
+  ports:
+  - port: 80
+    targetPort: 80
+  type: ClusterIP

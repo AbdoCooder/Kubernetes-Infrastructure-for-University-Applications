@@ -1,0 +1,36 @@
+# Sized for 3 pods (frontend + backend + db) with headroom for one extra replica.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: library-quota
+  namespace: library
+spec:
+  hard:
+    requests.cpu: "500m"
+    requests.memory: "1Gi"
+    limits.cpu: "1200m"
+    limits.memory: "2Gi"
+    pods: "10"
+    persistentvolumeclaims: "5"
+
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: library-limits
+  namespace: library
+spec:
+  limits:
+  - type: Container
+    default:
+      cpu: "200m"
+      memory: "256Mi"
+    defaultRequest:
+      cpu: "50m"
+      memory: "64Mi"
+    max:
+      cpu: "1000m"
+      memory: "1Gi"
+    min:
+      cpu: "10m"
+      memory: "16Mi"

@@ -1,0 +1,7 @@
+# Generated kubeconfig files — contain tokens, never commit
+kubeconfigs/
+
+# OS / editor artifacts
+.DS_Store
+*.swp
+*.swo

@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: moodle-app
+  namespace: moodle
+  labels:
+    app: moodle
+    component: app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: moodle
+      component: app
+  strategy:
+    type: Recreate          # Moodle writes to a shared data volume
+  template:
+    metadata:
+      labels:
+        app: moodle
+        component: app
+    spec:
+      containers:
+      - name: moodle
+        image: universityproject/moodle:1.0.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080
+        envFrom:
+        - configMapRef:
+            name: moodle-config
+        env:
+        - name: MOODLE_DATABASE_USER
+          valueFrom:
+            secretKeyRef:
+              name: moodle-secret
+              key: MOODLE_DATABASE_USER
+        - name: MOODLE_DATABASE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: moodle-secret
+              key: MOODLE_DATABASE_PASSWORD
+        - name: MOODLE_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: moodle-secret
+              key: MOODLE_USERNAME
+        - name: MOODLE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: moodle-secret
+              key: MOODLE_PASSWORD
+        resources:
+          requests:
+            cpu: "200m"
+            memory: "512Mi"
+          limits:
+            cpu: "1000m"
+            memory: "1Gi"
+        volumeMounts:
+        - name: moodle-data
+          mountPath: /var/moodledata
+        livenessProbe:
+          httpGet:
+            path: /login/index.php
+            port: 8080
+          initialDelaySeconds: 120
+          periodSeconds: 30
+          failureThreshold: 5
+        readinessProbe:
+          httpGet:
+            path: /login/index.php
+            port: 8080
+          initialDelaySeconds: 60
+          periodSeconds: 15
+      volumes:
+      - name: moodle-data
+        persistentVolumeClaim:
+          claimName: moodle-data-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: moodle-svc
+  namespace: moodle
+spec:
+  selector:
+    app: moodle
+    component: app
+  ports:
+  - port: 8080
+    targetPort: 8080
+  type: ClusterIP

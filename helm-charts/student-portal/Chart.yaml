@@ -1,0 +1,12 @@
+apiVersion: v2
+name: student-portal
+description: Student Portal – grades, courses, and schedules web application
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - university
+  - student
+  - portal
+maintainers:
+  - name: university-team

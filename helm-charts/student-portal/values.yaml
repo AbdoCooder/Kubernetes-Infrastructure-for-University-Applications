@@ -1,0 +1,106 @@
+# Default values for student-portal.
+# Override at install time:
+#   helm install student-portal ./helm-charts/student-portal \
+#     --set secret.dbPassword=MySecurePass \
+#     --set image.backend.tag=1.1.0
+
+replicaCount:
+  frontend: 1
+  backend: 1
+
+image:
+  frontend:
+    repository: universityproject/student-portal-frontend
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  backend:
+    repository: universityproject/student-portal-backend
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  db:
+    repository: postgres
+    tag: "15-alpine"
+    pullPolicy: IfNotPresent
+
+# List of pull secret names for private registries.
+# Created by scripts/setup-registry-secret.sh.
+imagePullSecrets: []
+# - name: regcred
+
+# Non-sensitive configuration (maps to ConfigMap)
+config:
+  dbName: student_portal_db
+  allowedHosts: "student.university.local,localhost"
+  debug: "false"
+
+# Sensitive configuration (maps to Secret).
+# IMPORTANT: override all values before deploying to a shared environment.
+secret:
+  dbUser: sp_user
+  dbPassword: "ChangeMe@StudentPortal2025"
+  postgresUser: sp_user
+  postgresPassword: "ChangeMe@StudentPortal2025"
+  postgresDb: student_portal_db
+  secretKey: "change-this-to-a-long-random-django-secret-key"
+
+persistence:
+  db:
+    size: 5Gi
+    accessMode: ReadWriteOnce
+    storageClass: ""   # leave empty to use cluster default
+
+resources:
+  frontend:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 100m
+      memory: 128Mi
+  backend:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+  db:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+probes:
+  backend:
+    liveness:
+      path: /health/
+      initialDelaySeconds: 20
+      periodSeconds: 15
+    readiness:
+      path: /health/
+      initialDelaySeconds: 10
+      periodSeconds: 5
+  frontend:
+    liveness:
+      path: /
+      initialDelaySeconds: 10
+      periodSeconds: 15
+    readiness:
+      path: /
+      initialDelaySeconds: 5
+      periodSeconds: 5
+
+networkPolicy:
+  enabled: true
+
+resourceQuota:
+  enabled: true
+  hard:
+    requestsCpu: "500m"
+    requestsMemory: "1Gi"
+    limitsCpu: "1200m"
+    limitsMemory: "2Gi"
+    pods: "10"
+    pvcs: "5"

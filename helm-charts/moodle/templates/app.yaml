@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-app
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "moodle.labels" . | nindent 4 }}
+    app.kubernetes.io/component: app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "moodle.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: app
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        {{- include "moodle.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: app
+        app: moodle
+        component: app
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: moodle
+        image: "{{ .Values.image.app.repository }}:{{ .Values.image.app.tag }}"
+        imagePullPolicy: {{ .Values.image.app.pullPolicy }}
+        ports:
+        - containerPort: 8080
+        envFrom:
+        - configMapRef:
+            name: {{ include "moodle.configName" . }}
+        env:
+        - name: MOODLE_DATABASE_USER
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "moodle.secretName" . }}
+              key: MOODLE_DATABASE_USER
+        - name: MOODLE_DATABASE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "moodle.secretName" . }}
+              key: MOODLE_DATABASE_PASSWORD
+        - name: MOODLE_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "moodle.secretName" . }}
+              key: MOODLE_USERNAME
+        - name: MOODLE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "moodle.secretName" . }}
+              key: MOODLE_PASSWORD
+        resources:
+          {{- toYaml .Values.resources.app | nindent 10 }}
+        volumeMounts:
+        - name: moodle-data
+          mountPath: /var/moodledata
+        livenessProbe:
+          httpGet:
+            path: {{ .Values.probes.app.liveness.path }}
+            port: 8080
+          initialDelaySeconds: {{ .Values.probes.app.liveness.initialDelaySeconds }}
+          periodSeconds: {{ .Values.probes.app.liveness.periodSeconds }}
+          failureThreshold: 5
+        readinessProbe:
+          httpGet:
+            path: {{ .Values.probes.app.readiness.path }}
+            port: 8080
+          initialDelaySeconds: {{ .Values.probes.app.readiness.initialDelaySeconds }}
+          periodSeconds: {{ .Values.probes.app.readiness.periodSeconds }}
+      volumes:
+      - name: moodle-data
+        persistentVolumeClaim:
+          claimName: {{ .Release.Name }}-data-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-svc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "moodle.labels" . | nindent 4 }}
+    app.kubernetes.io/component: app
+spec:
+  selector:
+    {{- include "moodle.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: app
+  ports:
+  - port: 8080
+    targetPort: 8080
+  type: ClusterIP
