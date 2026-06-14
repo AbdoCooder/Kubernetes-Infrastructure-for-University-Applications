@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "student-portal.configName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "student-portal.labels" . | nindent 4 }}
+data:
+  DB_HOST: {{ include "student-portal.dbHost" . | quote }}
+  DB_PORT: "5432"
+  DB_NAME: {{ .Values.config.dbName | quote }}
+  ALLOWED_HOSTS: {{ .Values.config.allowedHosts | quote }}
+  DEBUG: {{ .Values.config.debug | quote }}

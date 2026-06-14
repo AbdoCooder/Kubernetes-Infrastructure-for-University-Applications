@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "library.configName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "library.labels" . | nindent 4 }}
+data:
+  DB_HOST: {{ include "library.dbHost" . | quote }}
+  DB_PORT: "5432"
+  DB_NAME: {{ .Values.config.dbName | quote }}
+  FLASK_ENV: {{ .Values.config.flaskEnv | quote }}
+  CORS_ORIGINS: {{ .Values.config.corsOrigins | quote }}

@@ -1,0 +1,83 @@
+# NetworkPolicy for library namespace.
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: library
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+
+---
+# Allow Nginx Ingress Controller → frontend (port 80)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-to-frontend
+  namespace: library
+spec:
+  podSelector:
+    matchLabels:
+      app: library
+      component: frontend
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress-nginx
+    ports:
+    - protocol: TCP
+      port: 80
+
+---
+# Allow frontend → backend (port 5000)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-frontend-to-backend
+  namespace: library
+spec:
+  podSelector:
+    matchLabels:
+      app: library
+      component: backend
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: library
+          component: frontend
+    ports:
+    - protocol: TCP
+      port: 5000
+
+---
+# Allow backend → database (port 5432)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-backend-to-db
+  namespace: library
+spec:
+  podSelector:
+    matchLabels:
+      app: library
+      component: db
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: library
+          component: backend
+    ports:
+    - protocol: TCP
+      port: 5432

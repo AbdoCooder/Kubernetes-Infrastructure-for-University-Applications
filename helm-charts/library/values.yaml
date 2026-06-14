@@ -1,0 +1,104 @@
+# Default values for library.
+# Override at install time:
+#   helm install library ./helm-charts/library \
+#     --set secret.dbPassword=MySecurePass
+
+replicaCount:
+  frontend: 1
+  backend: 1
+
+image:
+  frontend:
+    repository: universityproject/library-frontend
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  backend:
+    repository: universityproject/library-backend
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  db:
+    repository: postgres
+    tag: "15-alpine"
+    pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+# - name: regcred
+
+config:
+  dbName: library_db
+  flaskEnv: production
+  corsOrigins: "http://library.university.local"
+
+secret:
+  dbUser: lib_user
+  dbPassword: "ChangeMe@Library2025"
+  postgresUser: lib_user
+  postgresPassword: "ChangeMe@Library2025"
+  postgresDb: library_db
+  secretKey: "change-this-to-a-long-random-flask-secret-key"
+
+persistence:
+  db:
+    size: 5Gi
+    accessMode: ReadWriteOnce
+    storageClass: ""
+  uploads:
+    size: 3Gi
+    accessMode: ReadWriteOnce
+    storageClass: ""
+
+resources:
+  frontend:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 100m
+      memory: 128Mi
+  backend:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+  db:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+probes:
+  backend:
+    liveness:
+      path: /health
+      initialDelaySeconds: 20
+      periodSeconds: 15
+    readiness:
+      path: /health
+      initialDelaySeconds: 10
+      periodSeconds: 5
+  frontend:
+    liveness:
+      path: /
+      initialDelaySeconds: 10
+      periodSeconds: 15
+    readiness:
+      path: /
+      initialDelaySeconds: 5
+      periodSeconds: 5
+
+networkPolicy:
+  enabled: true
+
+resourceQuota:
+  enabled: true
+  hard:
+    requestsCpu: "500m"
+    requestsMemory: "1Gi"
+    limitsCpu: "1200m"
+    limitsMemory: "2Gi"
+    pods: "10"
+    pvcs: "5"

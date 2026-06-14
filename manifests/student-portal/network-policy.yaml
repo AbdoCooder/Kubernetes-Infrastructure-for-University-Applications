@@ -1,0 +1,86 @@
+# NetworkPolicy for student-portal namespace.
+# Default: deny all ingress. Only explicitly allowed paths are open.
+# Egress is left open so pods can reach DNS and external services.
+
+---
+# Deny all ingress by default
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: student-portal
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+
+---
+# Allow Nginx Ingress Controller → frontend (port 80)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-to-frontend
+  namespace: student-portal
+spec:
+  podSelector:
+    matchLabels:
+      app: student-portal
+      component: frontend
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress-nginx
+    ports:
+    - protocol: TCP
+      port: 80
+
+---
+# Allow frontend → backend (port 8000)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-frontend-to-backend
+  namespace: student-portal
+spec:
+  podSelector:
+    matchLabels:
+      app: student-portal
+      component: backend
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: student-portal
+          component: frontend
+    ports:
+    - protocol: TCP
+      port: 8000
+
+---
+# Allow backend → database (port 5432)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-backend-to-db
+  namespace: student-portal
+spec:
+  podSelector:
+    matchLabels:
+      app: student-portal
+      component: db
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: student-portal
+          component: backend
+    ports:
+    - protocol: TCP
+      port: 5432

@@ -1,0 +1,95 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-backend
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "library.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+spec:
+  replicas: {{ .Values.replicaCount.backend }}
+  selector:
+    matchLabels:
+      {{- include "library.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: backend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        {{- include "library.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: backend
+        app: library
+        component: backend
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: backend
+        image: "{{ .Values.image.backend.repository }}:{{ .Values.image.backend.tag }}"
+        imagePullPolicy: {{ .Values.image.backend.pullPolicy }}
+        ports:
+        - containerPort: 5000
+        envFrom:
+        - configMapRef:
+            name: {{ include "library.configName" . }}
+        env:
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "library.secretName" . }}
+              key: DB_USER
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "library.secretName" . }}
+              key: DB_PASSWORD
+        - name: SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "library.secretName" . }}
+              key: SECRET_KEY
+        resources:
+          {{- toYaml .Values.resources.backend | nindent 10 }}
+        volumeMounts:
+        - name: uploads-storage
+          mountPath: /app/uploads
+        livenessProbe:
+          httpGet:
+            path: {{ .Values.probes.backend.liveness.path }}
+            port: 5000
+          initialDelaySeconds: {{ .Values.probes.backend.liveness.initialDelaySeconds }}
+          periodSeconds: {{ .Values.probes.backend.liveness.periodSeconds }}
+        readinessProbe:
+          httpGet:
+            path: {{ .Values.probes.backend.readiness.path }}
+            port: 5000
+          initialDelaySeconds: {{ .Values.probes.backend.readiness.initialDelaySeconds }}
+          periodSeconds: {{ .Values.probes.backend.readiness.periodSeconds }}
+      volumes:
+      - name: uploads-storage
+        persistentVolumeClaim:
+          claimName: {{ .Release.Name }}-uploads-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-backend-svc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "library.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+spec:
+  selector:
+    {{- include "library.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+  ports:
+  - port: 5000
+    targetPort: 5000
+  type: ClusterIP

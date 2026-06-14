@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: student-portal-config
+  namespace: student-portal
+data:
+  DB_HOST: "student-portal-db-svc"
+  DB_PORT: "5432"
+  DB_NAME: "student_portal_db"
+  ALLOWED_HOSTS: "student.university.local,localhost"
+  DEBUG: "false"

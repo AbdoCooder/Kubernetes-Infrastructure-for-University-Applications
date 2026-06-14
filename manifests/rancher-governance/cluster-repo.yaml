@@ -1,0 +1,69 @@
+# Rancher ClusterRepo – registers the packaged university Helm charts
+# in the Rancher Apps & Marketplace (catalog.cattle.io/v1 API).
+#
+# Prerequisites:
+#   1. Run scripts/rancher-helm-workflow.sh --step package
+#   2. Run scripts/rancher-helm-workflow.sh --step serve   (starts http server on port 8080)
+#   3. kubectl apply -f manifests/rancher-governance/cluster-repo.yaml
+#
+# The URL uses host.minikube.internal:8080 so Rancher pods inside
+# Minikube can reach the chart server running on the host machine.
+# On a real cluster, replace with a stable HTTPS URL or OCI registry.
+apiVersion: catalog.cattle.io/v1
+kind: ClusterRepo
+metadata:
+  name: university-apps
+  annotations:
+    field.cattle.io/description: "University project Helm charts (student-portal, moodle, library)"
+spec:
+  url: http://host.minikube.internal:8080
+  # ── Alternative: deploy directly from the Git repository ───────────────
+  # Remove the url: line above and uncomment the two lines below.
+  # The repo must be public or a Secret with credentials must be provided.
+  #
+  # gitRepo: https://github.com/AbdoCooder/Kubernetes-Infrastructure-for-University-Applications
+  # gitBranch: main
+  # ────────────────────────────────────────────────────────────────────────
+
+---
+# Rancher namespace annotations that assign application namespaces to the
+# "University Apps" Rancher project.
+#
+# Rancher reads the field.cattle.io/projectId annotation to group namespaces
+# under a Project in the UI (Cluster → Projects/Namespaces).
+# Replace <CLUSTER_ID> and <PROJECT_ID> with the real IDs from:
+#   kubectl get namespace student-portal -o jsonpath='{.metadata.annotations}'
+# OR copy the IDs shown in the Rancher UI (Projects/Namespaces → copy URL segment).
+#
+# These annotations are applied automatically by Rancher when you assign a
+# namespace to a project in the UI.  The manifests below are provided so the
+# assignment can be replicated with kubectl if Rancher is reinstalled.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: student-portal
+  labels:
+    kubernetes.io/metadata.name: student-portal
+  annotations:
+    # Replace placeholders after running rancher-setup.sh and creating the project
+    field.cattle.io/projectId: "<CLUSTER_ID>:<PROJECT_ID>"
+
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: moodle
+  labels:
+    kubernetes.io/metadata.name: moodle
+  annotations:
+    field.cattle.io/projectId: "<CLUSTER_ID>:<PROJECT_ID>"
+
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: library
+  labels:
+    kubernetes.io/metadata.name: library
+  annotations:
+    field.cattle.io/projectId: "<CLUSTER_ID>:<PROJECT_ID>"

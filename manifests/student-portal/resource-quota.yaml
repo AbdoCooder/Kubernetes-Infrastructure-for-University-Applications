@@ -1,0 +1,39 @@
+# ResourceQuota caps the total resources the student-portal namespace can consume.
+# Sized for 3 pods (frontend + backend + db) with headroom for one extra replica.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: student-portal-quota
+  namespace: student-portal
+spec:
+  hard:
+    requests.cpu: "500m"
+    requests.memory: "1Gi"
+    limits.cpu: "1200m"
+    limits.memory: "2Gi"
+    pods: "10"
+    persistentvolumeclaims: "5"
+
+---
+# LimitRange sets default requests/limits for any container that omits them.
+# Prevents unbounded pods from consuming node resources silently.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: student-portal-limits
+  namespace: student-portal
+spec:
+  limits:
+  - type: Container
+    default:
+      cpu: "200m"
+      memory: "256Mi"
+    defaultRequest:
+      cpu: "50m"
+      memory: "64Mi"
+    max:
+      cpu: "1000m"
+      memory: "1Gi"
+    min:
+      cpu: "10m"
+      memory: "16Mi"

@@ -1,0 +1,104 @@
+# RBAC resources for Rancher project/namespace access control.
+# Applied automatically by rancher-share-access.sh.
+# Can also be applied manually: kubectl apply -f manifests/rancher-rbac.yaml
+
+---
+# ── ServiceAccounts ───────────────────────────────────────────────────────────
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: team-abdo
+  namespace: kube-system
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: team-ridha
+  namespace: kube-system
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: team-member3
+  namespace: kube-system
+
+---
+# ── Token Secrets ─────────────────────────────────────────────────────────────
+
+apiVersion: v1
+kind: Secret
+metadata:
+  name: team-abdo-token
+  namespace: kube-system
+  annotations:
+    kubernetes.io/service-account.name: team-abdo
+type: kubernetes.io/service-account-token
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: team-ridha-token
+  namespace: kube-system
+  annotations:
+    kubernetes.io/service-account.name: team-ridha
+type: kubernetes.io/service-account-token
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: team-member3-token
+  namespace: kube-system
+  annotations:
+    kubernetes.io/service-account.name: team-member3
+type: kubernetes.io/service-account-token
+
+---
+# ── ClusterRoleBindings ───────────────────────────────────────────────────────
+# abdo and ridha are cluster-admins (full access)
+# member3 is view-only (read-only across all namespaces)
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: team-abdo-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+- kind: ServiceAccount
+  name: team-abdo
+  namespace: kube-system
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: team-ridha-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+- kind: ServiceAccount
+  name: team-ridha
+  namespace: kube-system
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: team-member3-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+- kind: ServiceAccount
+  name: team-member3
+  namespace: kube-system

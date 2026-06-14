@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: library-backend
+  namespace: library
+  labels:
+    app: library
+    component: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: library
+      component: backend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: library
+        component: backend
+    spec:
+      containers:
+      - name: backend
+        image: universityproject/library-backend:1.0.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 5000
+        envFrom:
+        - configMapRef:
+            name: library-config
+        env:
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: library-secret
+              key: DB_USER
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: library-secret
+              key: DB_PASSWORD
+        - name: SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: library-secret
+              key: SECRET_KEY
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+          limits:
+            cpu: "300m"
+            memory: "256Mi"
+        volumeMounts:
+        - name: uploads
+          mountPath: /app/uploads
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 5000
+          initialDelaySeconds: 20
+          periodSeconds: 15
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 5000
+          initialDelaySeconds: 10
+          periodSeconds: 5
+      volumes:
+      - name: uploads
+        persistentVolumeClaim:
+          claimName: library-uploads-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: library-backend-svc
+  namespace: library
+spec:
+  selector:
+    app: library
+    component: backend
+  ports:
+  - port: 5000
+    targetPort: 5000
+  type: ClusterIP
