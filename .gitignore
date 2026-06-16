@@ -5,3 +5,13 @@ kubeconfigs/
 .DS_Store
 *.swp
 *.swo
+
+# Node.js
+src/**/node_modules/
+src/**/build/
+
+# Python
+src/**/__pycache__/
+src/**/*.pyc
+src/**/staticfiles/
+src/**/.env
