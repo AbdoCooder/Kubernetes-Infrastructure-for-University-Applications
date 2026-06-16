@@ -22,7 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libicu-dev libonig-dev libgd-dev unzip cron \
  && docker-php-ext-configure gd --with-freetype --with-jpeg \
  && docker-php-ext-install -j$(nproc) \
-       gd intl mbstring opcache pdo_mysql soap zip xmlrpc exif \
+       gd intl mbstring opcache pdo_mysql soap zip exif \
  && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # PHP production settings tuned for Moodle

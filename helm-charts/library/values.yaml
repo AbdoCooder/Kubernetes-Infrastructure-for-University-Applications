@@ -90,6 +90,13 @@ probes:
       initialDelaySeconds: 5
       periodSeconds: 5
 
+ingress:
+  enabled: true
+  host: library.university.local
+  clusterIssuer: university-ca-issuer
+  proxyBodySize: "50m"
+  proxyReadTimeout: "60"
+
 networkPolicy:
   enabled: true
 

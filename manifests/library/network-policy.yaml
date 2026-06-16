@@ -1,15 +1,41 @@
 # NetworkPolicy for library namespace.
+# Default: deny ALL ingress and egress.
+# Only explicitly whitelisted paths are open.
 
 ---
+# Deny all ingress and egress by default
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: default-deny-ingress
+  name: default-deny-all
   namespace: library
 spec:
   podSelector: {}
   policyTypes:
   - Ingress
+  - Egress
+
+---
+# Allow all pods → kube-dns (UDP + TCP port 53)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-dns
+  namespace: library
+spec:
+  podSelector: {}
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
 
 ---
 # Allow Nginx Ingress Controller → frontend (port 80)
@@ -59,6 +85,30 @@ spec:
       port: 5000
 
 ---
+# Allow frontend egress → backend (for nginx proxy)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-frontend-egress-to-backend
+  namespace: library
+spec:
+  podSelector:
+    matchLabels:
+      app: library
+      component: frontend
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app: library
+          component: backend
+    ports:
+    - protocol: TCP
+      port: 5000
+
+---
 # Allow backend → database (port 5432)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -78,6 +128,30 @@ spec:
         matchLabels:
           app: library
           component: backend
+    ports:
+    - protocol: TCP
+      port: 5432
+
+---
+# Allow backend egress → postgres (port 5432)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-backend-egress-to-db
+  namespace: library
+spec:
+  podSelector:
+    matchLabels:
+      app: library
+      component: backend
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app: library
+          component: db
     ports:
     - protocol: TCP
       port: 5432

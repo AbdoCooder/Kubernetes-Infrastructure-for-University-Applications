@@ -92,6 +92,12 @@ probes:
       initialDelaySeconds: 5
       periodSeconds: 5
 
+ingress:
+  enabled: true
+  host: portal.university.local
+  clusterIssuer: university-ca-issuer
+  proxyReadTimeout: "60"
+
 networkPolicy:
   enabled: true
 

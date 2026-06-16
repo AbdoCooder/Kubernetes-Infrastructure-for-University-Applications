@@ -72,6 +72,14 @@ probes:
       initialDelaySeconds: 60
       periodSeconds: 15
 
+ingress:
+  enabled: true
+  host: moodle.university.local
+  clusterIssuer: university-ca-issuer
+  proxyBodySize: "100m"
+  proxyReadTimeout: "300"
+  proxyConnectTimeout: "60"
+
 networkPolicy:
   enabled: true
 
