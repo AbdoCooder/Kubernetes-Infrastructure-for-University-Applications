@@ -1,0 +1,153 @@
+# CI/CD deployer ServiceAccount and Role.
+# Grants the minimum permissions needed to update a Deployment image tag
+# after a successful image build and push.
+#
+# Usage in CI:
+#   kubectl set image deployment/<name> <container>=<image>:<tag> -n <namespace>
+#
+# Apply: kubectl apply -f manifests/rbac/ci-deployer.yaml
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ci-deployer
+  namespace: library
+automountServiceAccountToken: false
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ci-deployer-token
+  namespace: library
+  annotations:
+    kubernetes.io/service-account.name: ci-deployer
+type: kubernetes.io/service-account-token
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ci-deployer
+  namespace: library
+rules:
+- apiGroups: [apps]
+  resources: [deployments]
+  verbs: [get, list, patch, update]
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [get, list, watch]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ci-deployer-binding
+  namespace: library
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ci-deployer
+subjects:
+- kind: ServiceAccount
+  name: ci-deployer
+  namespace: library
+
+# ── student-portal ─────────────────────────────────────────────────────────────
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ci-deployer
+  namespace: student-portal
+automountServiceAccountToken: false
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ci-deployer-token
+  namespace: student-portal
+  annotations:
+    kubernetes.io/service-account.name: ci-deployer
+type: kubernetes.io/service-account-token
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ci-deployer
+  namespace: student-portal
+rules:
+- apiGroups: [apps]
+  resources: [deployments]
+  verbs: [get, list, patch, update]
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [get, list, watch]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ci-deployer-binding
+  namespace: student-portal
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ci-deployer
+subjects:
+- kind: ServiceAccount
+  name: ci-deployer
+  namespace: student-portal
+
+# ── moodle ─────────────────────────────────────────────────────────────────────
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ci-deployer
+  namespace: moodle
+automountServiceAccountToken: false
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ci-deployer-token
+  namespace: moodle
+  annotations:
+    kubernetes.io/service-account.name: ci-deployer
+type: kubernetes.io/service-account-token
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ci-deployer
+  namespace: moodle
+rules:
+- apiGroups: [apps]
+  resources: [deployments]
+  verbs: [get, list, patch, update]
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [get, list, watch]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ci-deployer-binding
+  namespace: moodle
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ci-deployer
+subjects:
+- kind: ServiceAccount
+  name: ci-deployer
+  namespace: moodle

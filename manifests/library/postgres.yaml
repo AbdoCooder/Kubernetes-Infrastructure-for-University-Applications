@@ -1,5 +1,5 @@
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: library-db
   namespace: library
@@ -7,19 +7,26 @@ metadata:
     app: library
     component: db
 spec:
+  serviceName: library-db-headless
   replicas: 1
   selector:
     matchLabels:
       app: library
       component: db
-  strategy:
-    type: Recreate
+  updateStrategy:
+    type: RollingUpdate
   template:
     metadata:
       labels:
         app: library
         component: db
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
       containers:
       - name: postgres
         image: postgres:15-alpine
@@ -43,6 +50,12 @@ spec:
               key: POSTGRES_PASSWORD
         - name: PGDATA
           value: /var/lib/postgresql/data/pgdata
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+          seccompProfile:
+            type: RuntimeDefault
         resources:
           requests:
             cpu: "100m"
@@ -68,6 +81,24 @@ spec:
       - name: db-storage
         persistentVolumeClaim:
           claimName: library-db-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: library-db-headless
+  namespace: library
+  labels:
+    app: library
+    component: db
+spec:
+  clusterIP: None
+  selector:
+    app: library
+    component: db
+  ports:
+  - port: 5432
+    targetPort: 5432
 
 ---
 apiVersion: v1

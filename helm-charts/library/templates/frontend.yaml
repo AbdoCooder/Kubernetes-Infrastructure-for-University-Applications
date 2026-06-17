@@ -29,10 +29,21 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
       containers:
       - name: frontend
         image: "{{ .Values.image.frontend.repository }}:{{ .Values.image.frontend.tag }}"
         imagePullPolicy: {{ .Values.image.frontend.pullPolicy }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+          seccompProfile:
+            type: RuntimeDefault
         ports:
         - containerPort: 80
         resources:

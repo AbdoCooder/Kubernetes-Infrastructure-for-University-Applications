@@ -29,10 +29,19 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
       containers:
       - name: backend
         image: "{{ .Values.image.backend.repository }}:{{ .Values.image.backend.tag }}"
         imagePullPolicy: {{ .Values.image.backend.pullPolicy }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+          seccompProfile:
+            type: RuntimeDefault
         ports:
         - containerPort: 8000
         envFrom:

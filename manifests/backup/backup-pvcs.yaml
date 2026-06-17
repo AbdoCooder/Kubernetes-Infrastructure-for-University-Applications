@@ -1,0 +1,49 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: library-backup-pvc
+  namespace: library
+  labels:
+    app: library
+    component: backup
+spec:
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: university-data
+  resources:
+    requests:
+      storage: 10Gi
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: student-portal-backup-pvc
+  namespace: student-portal
+  labels:
+    app: student-portal
+    component: backup
+spec:
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: university-data
+  resources:
+    requests:
+      storage: 10Gi
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: moodle-backup-pvc
+  namespace: moodle
+  labels:
+    app: moodle
+    component: backup
+spec:
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: university-data
+  resources:
+    requests:
+      storage: 20Gi

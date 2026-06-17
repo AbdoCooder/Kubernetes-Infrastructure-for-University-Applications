@@ -1,31 +1,13 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: {{ .Release.Name }}-db-pvc
-  namespace: {{ .Release.Namespace }}
-  labels:
-    {{- include "library.labels" . | nindent 4 }}
-spec:
-  accessModes:
-    - {{ .Values.persistence.db.accessMode }}
-  resources:
-    requests:
-      storage: {{ .Values.persistence.db.size }}
-  {{- if .Values.persistence.db.storageClass }}
-  storageClassName: {{ .Values.persistence.db.storageClass }}
-  {{- end }}
-
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
   name: {{ .Release.Name }}-uploads-pvc
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "library.labels" . | nindent 4 }}
 spec:
   accessModes:
-    - {{ .Values.persistence.uploads.accessMode }}
+  - {{ .Values.persistence.uploads.accessMode }}
   resources:
     requests:
       storage: {{ .Values.persistence.uploads.size }}

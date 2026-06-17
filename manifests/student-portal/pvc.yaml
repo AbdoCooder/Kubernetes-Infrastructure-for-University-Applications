@@ -3,9 +3,13 @@ kind: PersistentVolumeClaim
 metadata:
   name: student-portal-db-pvc
   namespace: student-portal
+  labels:
+    app: student-portal
+    component: db
 spec:
   accessModes:
-    - ReadWriteOnce
+  - ReadWriteOnce
+  storageClassName: university-data
   resources:
     requests:
       storage: 5Gi

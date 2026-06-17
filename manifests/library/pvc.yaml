@@ -3,9 +3,13 @@ kind: PersistentVolumeClaim
 metadata:
   name: library-db-pvc
   namespace: library
+  labels:
+    app: library
+    component: db
 spec:
   accessModes:
-    - ReadWriteOnce
+  - ReadWriteOnce
+  storageClassName: university-data
   resources:
     requests:
       storage: 5Gi
@@ -16,9 +20,13 @@ kind: PersistentVolumeClaim
 metadata:
   name: library-uploads-pvc
   namespace: library
+  labels:
+    app: library
+    component: backend
 spec:
   accessModes:
-    - ReadWriteOnce
+  - ReadWriteOnce
+  storageClassName: university-data
   resources:
     requests:
       storage: 3Gi

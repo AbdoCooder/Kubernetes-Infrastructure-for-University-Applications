@@ -47,7 +47,15 @@ persistence:
   db:
     size: 5Gi
     accessMode: ReadWriteOnce
-    storageClass: ""   # leave empty to use cluster default
+    storageClass: "university-data"
+
+backup:
+  enabled: true
+  schedule: "15 2 * * *"
+  retainCount: 7
+  pvc:
+    size: 10Gi
+    storageClass: "university-data"
 
 resources:
   frontend:

@@ -1,0 +1,180 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: university-app-alerts
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+
+  # ── Pod health ─────────────────────────────────────────────────────────────
+  - name: university.pods
+    rules:
+    - alert: UniversityPodCrashLooping
+      expr: |
+        rate(kube_pod_container_status_restarts_total{
+          namespace=~"library|student-portal|moodle"
+        }[10m]) * 60 * 5 > 3
+      for: 5m
+      labels:
+        severity: critical
+        team: university
+      annotations:
+        summary: "Pod {{ $labels.pod }} is crash-looping ({{ $labels.namespace }})"
+        description: "Container {{ $labels.container }} restarted more than 3 times in 5 minutes."
+
+    - alert: UniversityPodNotReady
+      expr: |
+        kube_pod_status_ready{
+          namespace=~"library|student-portal|moodle",
+          condition="true"
+        } == 0
+      for: 5m
+      labels:
+        severity: warning
+        team: university
+      annotations:
+        summary: "Pod {{ $labels.pod }} not ready ({{ $labels.namespace }})"
+        description: "Pod has been in a non-ready state for more than 5 minutes."
+
+    - alert: UniversityDeploymentUnavailable
+      expr: |
+        kube_deployment_status_replicas_unavailable{
+          namespace=~"library|student-portal|moodle"
+        } > 0
+      for: 5m
+      labels:
+        severity: warning
+        team: university
+      annotations:
+        summary: "Deployment {{ $labels.deployment }} has unavailable replicas ({{ $labels.namespace }})"
+        description: "{{ $value }} replica(s) unavailable for more than 5 minutes."
+
+  # ── Database health ────────────────────────────────────────────────────────
+  - name: university.databases
+    rules:
+    - alert: UniversityDatabaseDown
+      expr: |
+        kube_statefulset_status_replicas_ready{
+          namespace=~"library|student-portal|moodle",
+          statefulset=~".*-db"
+        } == 0
+      for: 2m
+      labels:
+        severity: critical
+        team: university
+      annotations:
+        summary: "Database StatefulSet {{ $labels.statefulset }} has no ready replicas ({{ $labels.namespace }})"
+        description: "Database is down. All dependent application pods will fail."
+
+    - alert: UniversityStatefulSetRollingUpdateStuck
+      expr: |
+        kube_statefulset_status_update_revision{
+          namespace=~"library|student-portal|moodle"
+        } != kube_statefulset_status_current_revision{
+          namespace=~"library|student-portal|moodle"
+        }
+      for: 15m
+      labels:
+        severity: warning
+        team: university
+      annotations:
+        summary: "StatefulSet {{ $labels.statefulset }} rolling update stuck ({{ $labels.namespace }})"
+        description: "StatefulSet update has not completed in 15 minutes."
+
+  # ── Storage ────────────────────────────────────────────────────────────────
+  - name: university.storage
+    rules:
+    - alert: UniversityPVCNearFull
+      expr: |
+        (
+          kubelet_volume_stats_used_bytes{
+            namespace=~"library|student-portal|moodle"
+          }
+          /
+          kubelet_volume_stats_capacity_bytes{
+            namespace=~"library|student-portal|moodle"
+          }
+        ) * 100 > 80
+      for: 5m
+      labels:
+        severity: warning
+        team: university
+      annotations:
+        summary: "PVC {{ $labels.persistentvolumeclaim }} is {{ $value | printf \"%.0f\" }}% full ({{ $labels.namespace }})"
+        description: "Volume will run out of space. Consider expanding the PVC."
+
+    - alert: UniversityPVCCriticallyFull
+      expr: |
+        (
+          kubelet_volume_stats_used_bytes{
+            namespace=~"library|student-portal|moodle"
+          }
+          /
+          kubelet_volume_stats_capacity_bytes{
+            namespace=~"library|student-portal|moodle"
+          }
+        ) * 100 > 95
+      for: 2m
+      labels:
+        severity: critical
+        team: university
+      annotations:
+        summary: "PVC {{ $labels.persistentvolumeclaim }} is critically full ({{ $labels.namespace }})"
+        description: "Volume is {{ $value | printf \"%.0f\" }}% full — database writes will fail soon."
+
+  # ── Resource usage ─────────────────────────────────────────────────────────
+  - name: university.resources
+    rules:
+    - alert: UniversityHighMemoryUsage
+      expr: |
+        (
+          container_memory_working_set_bytes{
+            namespace=~"library|student-portal|moodle",
+            container!=""
+          }
+          /
+          kube_pod_container_resource_limits{
+            namespace=~"library|student-portal|moodle",
+            resource="memory"
+          }
+        ) * 100 > 90
+      for: 5m
+      labels:
+        severity: warning
+        team: university
+      annotations:
+        summary: "Container {{ $labels.container }} in {{ $labels.pod }} is using >90% memory limit"
+        description: "Memory usage is {{ $value | printf \"%.0f\" }}% of limit. Pod may OOMKill soon."
+
+    - alert: UniversityHighCPUThrottle
+      expr: |
+        rate(container_cpu_cfs_throttled_seconds_total{
+          namespace=~"library|student-portal|moodle",
+          container!=""
+        }[5m]) > 0.25
+      for: 10m
+      labels:
+        severity: warning
+        team: university
+      annotations:
+        summary: "Container {{ $labels.container }} in {{ $labels.pod }} is CPU throttled"
+        description: "Container has been CPU throttled >25% of the time for 10 minutes."
+
+  # ── Backup health ──────────────────────────────────────────────────────────
+  - name: university.backup
+    rules:
+    - alert: UniversityBackupJobFailed
+      expr: |
+        kube_job_failed{
+          namespace=~"library|student-portal|moodle",
+          job_name=~".*backup.*"
+        } > 0
+      for: 1m
+      labels:
+        severity: warning
+        team: university
+      annotations:
+        summary: "Backup job {{ $labels.job_name }} failed ({{ $labels.namespace }})"
+        description: "The scheduled backup job did not complete successfully."

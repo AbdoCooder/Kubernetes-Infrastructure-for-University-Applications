@@ -3,9 +3,13 @@ kind: PersistentVolumeClaim
 metadata:
   name: moodle-data-pvc
   namespace: moodle
+  labels:
+    app: moodle
+    component: app
 spec:
   accessModes:
-    - ReadWriteOnce
+  - ReadWriteOnce
+  storageClassName: university-data
   resources:
     requests:
       storage: 10Gi
@@ -16,9 +20,13 @@ kind: PersistentVolumeClaim
 metadata:
   name: moodle-db-pvc
   namespace: moodle
+  labels:
+    app: moodle
+    component: db
 spec:
   accessModes:
-    - ReadWriteOnce
+  - ReadWriteOnce
+  storageClassName: university-data
   resources:
     requests:
       storage: 8Gi

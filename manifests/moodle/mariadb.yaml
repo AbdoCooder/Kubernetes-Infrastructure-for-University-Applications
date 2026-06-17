@@ -1,5 +1,5 @@
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: moodle-db
   namespace: moodle
@@ -7,19 +7,26 @@ metadata:
     app: moodle
     component: db
 spec:
+  serviceName: moodle-db-headless
   replicas: 1
   selector:
     matchLabels:
       app: moodle
       component: db
-  strategy:
-    type: Recreate
+  updateStrategy:
+    type: RollingUpdate
   template:
     metadata:
       labels:
         app: moodle
         component: db
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
       containers:
       - name: mariadb
         image: mariadb:10.11
@@ -46,6 +53,12 @@ spec:
             secretKeyRef:
               name: moodle-secret
               key: MYSQL_ROOT_PASSWORD
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+          seccompProfile:
+            type: RuntimeDefault
         resources:
           requests:
             cpu: "100m"
@@ -71,6 +84,24 @@ spec:
       - name: db-storage
         persistentVolumeClaim:
           claimName: moodle-db-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: moodle-db-headless
+  namespace: moodle
+  labels:
+    app: moodle
+    component: db
+spec:
+  clusterIP: None
+  selector:
+    app: moodle
+    component: db
+  ports:
+  - port: 3306
+    targetPort: 3306
 
 ---
 apiVersion: v1
