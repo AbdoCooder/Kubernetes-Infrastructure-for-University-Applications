@@ -1,0 +1,22 @@
+# Temporary NetworkPolicy to simulate a backend outage.
+# Apply this to cause the frontend → backend path to be blocked.
+# Remove it to restore connectivity.
+#
+# Usage:
+#   kubectl apply  -f manifests/chaos/network-delay-policy.yaml -n library
+#   # observe app behaviour ...
+#   kubectl delete -f manifests/chaos/network-delay-policy.yaml -n library
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: chaos-block-backend
+  labels:
+    app: chaos
+    scenario: network-partition
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: backend
+  policyTypes:
+  - Ingress
+  ingress: []   # deny all ingress to backend (overrides the allow-frontend-to-backend rule)

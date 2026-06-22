@@ -1,0 +1,109 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: k6-library-script
+  namespace: library
+  labels:
+    app: loadtest
+    target: library
+data:
+  test.js: |
+    import http from 'k6/http';
+    import { sleep, check, group } from 'k6';
+    import { Rate, Trend } from 'k6/metrics';
+
+    const errorRate   = new Rate('errors');
+    const bookLatency = new Trend('book_api_latency');
+
+    export const options = {
+      stages: [
+        { duration: '30s', target: 5  },   // ramp-up
+        { duration: '90s', target: 20 },   // sustained load — triggers HPA scale-up
+        { duration: '60s', target: 40 },   // peak
+        { duration: '30s', target: 0  },   // ramp-down
+      ],
+      thresholds: {
+        http_req_duration:        ['p(95)<3000'],   // 95th percentile under 3 s
+        http_req_failed:          ['rate<0.05'],    // error rate under 5 %
+        'book_api_latency':       ['p(95)<2000'],   // book list under 2 s
+      },
+    };
+
+    const BASE = 'http://library-backend-svc:5000';
+
+    export default function () {
+      group('health check', () => {
+        const r = http.get(`${BASE}/health`, { timeout: '5s' });
+        check(r, { 'health 200': (res) => res.status === 200 });
+        errorRate.add(r.status !== 200);
+      });
+
+      group('book list', () => {
+        const r = http.get(`${BASE}/api/books`, { timeout: '5s' });
+        check(r, {
+          'books 200':  (res) => res.status === 200,
+          'is json':    (res) => res.headers['Content-Type']
+                                   && res.headers['Content-Type'].includes('application/json'),
+        });
+        bookLatency.add(r.timings.duration);
+        errorRate.add(r.status !== 200);
+      });
+
+      group('book search', () => {
+        const r = http.get(`${BASE}/api/books/search?q=python`, { timeout: '5s' });
+        check(r, { 'search 200': (res) => res.status === 200 });
+        errorRate.add(r.status !== 200);
+      });
+
+      sleep(0.1);
+    }
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: k6-library-loadtest
+  namespace: library
+  labels:
+    app: loadtest
+    target: library
+spec:
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app: loadtest
+        target: library
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+      containers:
+      - name: k6
+        image: grafana/k6:0.52.0
+        args: ["run", "--out", "json=/results/library-results.json", "/scripts/test.js"]
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+        volumeMounts:
+        - name: script
+          mountPath: /scripts
+        - name: results
+          mountPath: /results
+      volumes:
+      - name: script
+        configMap:
+          name: k6-library-script
+      - name: results
+        emptyDir: {}

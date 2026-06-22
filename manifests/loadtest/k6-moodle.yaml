@@ -1,0 +1,99 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: k6-moodle-script
+  namespace: moodle
+  labels:
+    app: loadtest
+    target: moodle
+data:
+  test.js: |
+    import http from 'k6/http';
+    import { sleep, check, group } from 'k6';
+    import { Rate, Trend } from 'k6/metrics';
+
+    const errorRate    = new Rate('errors');
+    const moodleLatency = new Trend('moodle_page_latency');
+
+    export const options = {
+      stages: [
+        { duration: '30s', target: 3  },   // ramp-up (Moodle is heavier)
+        { duration: '90s', target: 10 },   // sustained — triggers HPA scale-up
+        { duration: '60s', target: 20 },   // peak
+        { duration: '30s', target: 0  },   // ramp-down
+      ],
+      thresholds: {
+        http_req_duration:      ['p(95)<5000'],   // Moodle PHP is slower; 5 s ceiling
+        http_req_failed:        ['rate<0.05'],
+        'moodle_page_latency':  ['p(95)<4000'],
+      },
+    };
+
+    const BASE = 'http://moodle-svc:8080';
+
+    export default function () {
+      group('home page', () => {
+        const r = http.get(`${BASE}/`, { timeout: '10s' });
+        check(r, { 'home 200': (res) => res.status === 200 });
+        moodleLatency.add(r.timings.duration);
+        errorRate.add(r.status !== 200);
+      });
+
+      group('login page', () => {
+        const r = http.get(`${BASE}/login/index.php`, { timeout: '10s' });
+        check(r, { 'login page 200': (res) => res.status === 200 });
+        errorRate.add(r.status !== 200);
+      });
+
+      sleep(0.5);
+    }
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: k6-moodle-loadtest
+  namespace: moodle
+  labels:
+    app: loadtest
+    target: moodle
+spec:
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app: loadtest
+        target: moodle
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+      containers:
+      - name: k6
+        image: grafana/k6:0.52.0
+        args: ["run", "--out", "json=/results/moodle-results.json", "/scripts/test.js"]
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+        volumeMounts:
+        - name: script
+          mountPath: /scripts
+        - name: results
+          mountPath: /results
+      volumes:
+      - name: script
+        configMap:
+          name: k6-moodle-script
+      - name: results
+        emptyDir: {}
