@@ -1,9 +1,10 @@
 {{- if .Values.networkPolicy.enabled }}
 ---
+# Deny all ingress and egress by default
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: default-deny-ingress
+  name: default-deny-all
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "student-portal.labels" . | nindent 4 }}
@@ -11,8 +12,34 @@ spec:
   podSelector: {}
   policyTypes:
   - Ingress
+  - Egress
 
 ---
+# Allow all pods → kube-dns
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-dns
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "student-portal.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+
+---
+# Allow ingress-nginx → frontend (port 80)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -37,6 +64,7 @@ spec:
       port: 80
 
 ---
+# Allow frontend ingress ← backend (port 8000)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -62,6 +90,33 @@ spec:
       port: 8000
 
 ---
+# Allow frontend egress → backend (for nginx proxy)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-frontend-egress-to-backend
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "student-portal.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "student-portal.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: frontend
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          {{- include "student-portal.selectorLabels" . | nindent 10 }}
+          app.kubernetes.io/component: backend
+    ports:
+    - protocol: TCP
+      port: 8000
+
+---
+# Allow backend ingress ← postgres (port 5432)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -82,6 +137,32 @@ spec:
         matchLabels:
           {{- include "student-portal.selectorLabels" . | nindent 10 }}
           app.kubernetes.io/component: backend
+    ports:
+    - protocol: TCP
+      port: 5432
+
+---
+# Allow backend egress → postgres (port 5432)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-backend-egress-to-db
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "student-portal.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "student-portal.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: backend
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          {{- include "student-portal.selectorLabels" . | nindent 10 }}
+          app.kubernetes.io/component: db
     ports:
     - protocol: TCP
       port: 5432

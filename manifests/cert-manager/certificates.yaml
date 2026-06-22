@@ -1,0 +1,55 @@
+# TLS certificate for the Library app
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: library-tls
+  namespace: library
+spec:
+  secretName: library-tls
+  commonName: library.university.local
+  dnsNames:
+  - library.university.local
+  issuerRef:
+    name: university-ca-issuer
+    kind: ClusterIssuer
+    group: cert-manager.io
+  duration: 8760h    # 1 year
+  renewBefore: 720h  # renew 30 days before expiry
+
+---
+# TLS certificate for the Student Portal app
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: student-portal-tls
+  namespace: student-portal
+spec:
+  secretName: student-portal-tls
+  commonName: portal.university.local
+  dnsNames:
+  - portal.university.local
+  issuerRef:
+    name: university-ca-issuer
+    kind: ClusterIssuer
+    group: cert-manager.io
+  duration: 8760h
+  renewBefore: 720h
+
+---
+# TLS certificate for Moodle
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: moodle-tls
+  namespace: moodle
+spec:
+  secretName: moodle-tls
+  commonName: moodle.university.local
+  dnsNames:
+  - moodle.university.local
+  issuerRef:
+    name: university-ca-issuer
+    kind: ClusterIssuer
+    group: cert-manager.io
+  duration: 8760h
+  renewBefore: 720h

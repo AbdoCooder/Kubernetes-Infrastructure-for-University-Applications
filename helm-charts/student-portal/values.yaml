@@ -47,7 +47,15 @@ persistence:
   db:
     size: 5Gi
     accessMode: ReadWriteOnce
-    storageClass: ""   # leave empty to use cluster default
+    storageClass: "university-data"
+
+backup:
+  enabled: true
+  schedule: "15 2 * * *"
+  retainCount: 7
+  pvc:
+    size: 10Gi
+    storageClass: "university-data"
 
 resources:
   frontend:
@@ -91,6 +99,12 @@ probes:
       path: /
       initialDelaySeconds: 5
       periodSeconds: 5
+
+ingress:
+  enabled: true
+  host: portal.university.local
+  clusterIssuer: university-ca-issuer
+  proxyReadTimeout: "60"
 
 networkPolicy:
   enabled: true

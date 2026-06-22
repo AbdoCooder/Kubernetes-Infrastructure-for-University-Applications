@@ -41,11 +41,19 @@ persistence:
   db:
     size: 5Gi
     accessMode: ReadWriteOnce
-    storageClass: ""
+    storageClass: "university-data"
   uploads:
     size: 3Gi
     accessMode: ReadWriteOnce
-    storageClass: ""
+    storageClass: "university-data"
+
+backup:
+  enabled: true
+  schedule: "0 2 * * *"
+  retainCount: 7
+  pvc:
+    size: 10Gi
+    storageClass: "university-data"
 
 resources:
   frontend:
@@ -89,6 +97,13 @@ probes:
       path: /
       initialDelaySeconds: 5
       periodSeconds: 5
+
+ingress:
+  enabled: true
+  host: library.university.local
+  clusterIssuer: university-ca-issuer
+  proxyBodySize: "50m"
+  proxyReadTimeout: "60"
 
 networkPolicy:
   enabled: true

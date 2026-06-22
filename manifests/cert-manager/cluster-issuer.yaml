@@ -1,0 +1,36 @@
+# ── Step 1: Bootstrap a SelfSigned issuer to mint the root CA ─────────────────
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: selfsigned-bootstrap
+spec:
+  selfSigned: {}
+
+---
+# ── Step 2: Issue the root CA certificate ─────────────────────────────────────
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: university-ca
+  namespace: cert-manager
+spec:
+  isCA: true
+  commonName: university-local-ca
+  secretName: university-ca-secret
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: selfsigned-bootstrap
+    kind: ClusterIssuer
+    group: cert-manager.io
+
+---
+# ── Step 3: CA ClusterIssuer – all app certificates are issued by this ─────────
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: university-ca-issuer
+spec:
+  ca:
+    secretName: university-ca-secret

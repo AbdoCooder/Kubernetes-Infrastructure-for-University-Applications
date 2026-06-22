@@ -1,15 +1,41 @@
 # NetworkPolicy for moodle namespace.
+# Default: deny ALL ingress and egress.
+# Only explicitly whitelisted paths are open.
 
 ---
+# Deny all ingress and egress by default
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: default-deny-ingress
+  name: default-deny-all
   namespace: moodle
 spec:
   podSelector: {}
   policyTypes:
   - Ingress
+  - Egress
+
+---
+# Allow all pods → kube-dns (UDP + TCP port 53)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-dns
+  namespace: moodle
+spec:
+  podSelector: {}
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
 
 ---
 # Allow Nginx Ingress Controller → moodle app (port 8080)
@@ -54,6 +80,30 @@ spec:
         matchLabels:
           app: moodle
           component: app
+    ports:
+    - protocol: TCP
+      port: 3306
+
+---
+# Allow moodle app egress → mariadb (port 3306)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-app-egress-to-db
+  namespace: moodle
+spec:
+  podSelector:
+    matchLabels:
+      app: moodle
+      component: app
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app: moodle
+          component: db
     ports:
     - protocol: TCP
       port: 3306

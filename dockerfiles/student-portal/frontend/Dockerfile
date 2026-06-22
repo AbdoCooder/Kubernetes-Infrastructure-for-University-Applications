@@ -5,8 +5,8 @@ FROM node:20-alpine AS builder
 WORKDIR /app
 
 # Copy dependency manifests first to leverage layer cache
-COPY package.json package-lock.json ./
-RUN npm ci --prefer-offline
+COPY package.json ./
+RUN npm install
 
 # Copy source and build
 COPY . .

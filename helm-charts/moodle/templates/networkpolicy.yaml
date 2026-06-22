@@ -1,9 +1,10 @@
 {{- if .Values.networkPolicy.enabled }}
 ---
+# Deny all ingress and egress by default
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: default-deny-ingress
+  name: default-deny-all
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "moodle.labels" . | nindent 4 }}
@@ -11,8 +12,34 @@ spec:
   podSelector: {}
   policyTypes:
   - Ingress
+  - Egress
 
 ---
+# Allow all pods → kube-dns
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-dns
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "moodle.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+
+---
+# Allow ingress-nginx → moodle app (port 8080)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -37,6 +64,7 @@ spec:
       port: 8080
 
 ---
+# Allow moodle app ingress ← mariadb (port 3306)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -57,6 +85,32 @@ spec:
         matchLabels:
           {{- include "moodle.selectorLabels" . | nindent 10 }}
           app.kubernetes.io/component: app
+    ports:
+    - protocol: TCP
+      port: 3306
+
+---
+# Allow moodle app egress → mariadb (port 3306)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-app-egress-to-db
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "moodle.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "moodle.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: app
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          {{- include "moodle.selectorLabels" . | nindent 10 }}
+          app.kubernetes.io/component: db
     ports:
     - protocol: TCP
       port: 3306

@@ -1,5 +1,5 @@
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: {{ .Release.Name }}-db
   namespace: {{ .Release.Namespace }}
@@ -7,13 +7,14 @@ metadata:
     {{- include "student-portal.labels" . | nindent 4 }}
     app.kubernetes.io/component: db
 spec:
+  serviceName: {{ .Release.Name }}-db-headless
   replicas: 1
   selector:
     matchLabels:
       {{- include "student-portal.selectorLabels" . | nindent 6 }}
       app.kubernetes.io/component: db
-  strategy:
-    type: Recreate
+  updateStrategy:
+    type: RollingUpdate
   template:
     metadata:
       labels:
@@ -26,10 +27,22 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
       containers:
       - name: postgres
         image: "{{ .Values.image.db.repository }}:{{ .Values.image.db.tag }}"
         imagePullPolicy: {{ .Values.image.db.pullPolicy }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+          seccompProfile:
+            type: RuntimeDefault
         ports:
         - containerPort: 5432
         env:
@@ -53,7 +66,7 @@ spec:
         resources:
           {{- toYaml .Values.resources.db | nindent 10 }}
         volumeMounts:
-        - name: db-storage
+        - name: db-data
           mountPath: /var/lib/postgresql/data
         livenessProbe:
           exec:
@@ -66,10 +79,38 @@ spec:
             command: ["pg_isready", "-U", "$(POSTGRES_USER)", "-d", "$(POSTGRES_DB)"]
           initialDelaySeconds: 10
           periodSeconds: 5
-      volumes:
-      - name: db-storage
-        persistentVolumeClaim:
-          claimName: {{ .Release.Name }}-db-pvc
+  volumeClaimTemplates:
+  - metadata:
+      name: db-data
+      labels:
+        {{- include "student-portal.labels" . | nindent 8 }}
+    spec:
+      accessModes:
+      - {{ .Values.persistence.db.accessMode }}
+      resources:
+        requests:
+          storage: {{ .Values.persistence.db.size }}
+      {{- if .Values.persistence.db.storageClass }}
+      storageClassName: {{ .Values.persistence.db.storageClass }}
+      {{- end }}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-db-headless
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "student-portal.labels" . | nindent 4 }}
+    app.kubernetes.io/component: db
+spec:
+  clusterIP: None
+  selector:
+    {{- include "student-portal.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: db
+  ports:
+  - port: 5432
+    targetPort: 5432
 
 ---
 apiVersion: v1

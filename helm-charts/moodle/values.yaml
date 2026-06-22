@@ -39,11 +39,20 @@ persistence:
   data:
     size: 10Gi
     accessMode: ReadWriteOnce
-    storageClass: ""
+    storageClass: "university-data"
   db:
     size: 8Gi
     accessMode: ReadWriteOnce
-    storageClass: ""
+    storageClass: "university-data"
+
+backup:
+  enabled: true
+  dbSchedule: "30 2 * * *"
+  dataSchedule: "0 3 * * *"
+  retainCount: 7
+  pvc:
+    size: 20Gi
+    storageClass: "university-data"
 
 resources:
   app:
@@ -71,6 +80,14 @@ probes:
       path: /login/index.php
       initialDelaySeconds: 60
       periodSeconds: 15
+
+ingress:
+  enabled: true
+  host: moodle.university.local
+  clusterIssuer: university-ca-issuer
+  proxyBodySize: "100m"
+  proxyReadTimeout: "300"
+  proxyConnectTimeout: "60"
 
 networkPolicy:
   enabled: true

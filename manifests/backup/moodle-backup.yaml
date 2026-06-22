@@ -1,0 +1,161 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: moodle-db-backup
+  namespace: moodle
+  labels:
+    app: moodle
+    component: backup
+spec:
+  schedule: "30 2 * * *"
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: moodle
+            component: backup-db
+        spec:
+          restartPolicy: OnFailure
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            fsGroup: 999
+          containers:
+          - name: mariadb-backup
+            image: mariadb:10.11
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: [ALL]
+              seccompProfile:
+                type: RuntimeDefault
+            command:
+            - sh
+            - -c
+            - |
+              set -e
+              TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+              DUMP_FILE="/backup/moodle-db-${TIMESTAMP}.sql.gz"
+              echo "Starting mysqldump → ${DUMP_FILE}"
+              mysqldump -h moodle-db-svc \
+                -u "${MYSQL_USER}" \
+                -p"${MYSQL_PASSWORD}" \
+                --single-transaction \
+                --routines \
+                --triggers \
+                "${MYSQL_DATABASE}" \
+                | gzip > "${DUMP_FILE}"
+              echo "Backup written: $(du -sh ${DUMP_FILE} | cut -f1)"
+              ls -t /backup/moodle-db-*.sql.gz 2>/dev/null | tail -n +8 | xargs -r rm -v
+              echo "Retained backups:"
+              ls -lh /backup/moodle-db-*.sql.gz 2>/dev/null || echo "  (none)"
+            env:
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: moodle-secret
+                  key: MYSQL_USER
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: moodle-secret
+                  key: MYSQL_PASSWORD
+            - name: MYSQL_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: moodle-secret
+                  key: MYSQL_DATABASE
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                cpu: 200m
+                memory: 256Mi
+            volumeMounts:
+            - name: backup-storage
+              mountPath: /backup
+          volumes:
+          - name: backup-storage
+            persistentVolumeClaim:
+              claimName: moodle-backup-pvc
+
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: moodle-data-backup
+  namespace: moodle
+  labels:
+    app: moodle
+    component: backup
+spec:
+  schedule: "0 3 * * *"
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: moodle
+            component: backup-data
+        spec:
+          restartPolicy: OnFailure
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 33
+            runAsGroup: 33
+            fsGroup: 33
+          containers:
+          - name: data-backup
+            image: alpine:3.19
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: [ALL]
+              seccompProfile:
+                type: RuntimeDefault
+            command:
+            - sh
+            - -c
+            - |
+              set -e
+              TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+              ARCHIVE="/backup/moodle-data-${TIMESTAMP}.tar.gz"
+              echo "Archiving /moodledata → ${ARCHIVE}"
+              tar -czf "${ARCHIVE}" -C /moodledata .
+              echo "Archive written: $(du -sh ${ARCHIVE} | cut -f1)"
+              ls -t /backup/moodle-data-*.tar.gz 2>/dev/null | tail -n +8 | xargs -r rm -v
+              echo "Retained backups:"
+              ls -lh /backup/moodle-data-*.tar.gz 2>/dev/null || echo "  (none)"
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                cpu: 200m
+                memory: 512Mi
+            volumeMounts:
+            - name: moodle-data
+              mountPath: /moodledata
+              readOnly: true
+            - name: backup-storage
+              mountPath: /backup
+          volumes:
+          - name: moodle-data
+            persistentVolumeClaim:
+              claimName: moodle-data-pvc
+          - name: backup-storage
+            persistentVolumeClaim:
+              claimName: moodle-backup-pvc

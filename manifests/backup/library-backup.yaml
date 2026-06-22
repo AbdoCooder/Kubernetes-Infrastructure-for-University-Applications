@@ -1,0 +1,82 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: library-db-backup
+  namespace: library
+  labels:
+    app: library
+    component: backup
+spec:
+  schedule: "0 2 * * *"
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: library
+            component: backup
+        spec:
+          restartPolicy: OnFailure
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            fsGroup: 999
+          containers:
+          - name: pg-backup
+            image: postgres:15-alpine
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: [ALL]
+              seccompProfile:
+                type: RuntimeDefault
+            command:
+            - sh
+            - -c
+            - |
+              set -e
+              TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+              DUMP_FILE="/backup/library-${TIMESTAMP}.sql.gz"
+              echo "Starting pg_dump → ${DUMP_FILE}"
+              pg_dump -h library-db-svc -U "${POSTGRES_USER}" "${POSTGRES_DB}" \
+                | gzip > "${DUMP_FILE}"
+              echo "Backup written: $(du -sh ${DUMP_FILE} | cut -f1)"
+              ls -t /backup/library-*.sql.gz 2>/dev/null | tail -n +8 | xargs -r rm -v
+              echo "Retained backups:"
+              ls -lh /backup/library-*.sql.gz 2>/dev/null || echo "  (none)"
+            env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: library-secret
+                  key: POSTGRES_USER
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: library-secret
+                  key: POSTGRES_DB
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: library-secret
+                  key: POSTGRES_PASSWORD
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                cpu: 200m
+                memory: 256Mi
+            volumeMounts:
+            - name: backup-storage
+              mountPath: /backup
+          volumes:
+          - name: backup-storage
+            persistentVolumeClaim:
+              claimName: library-backup-pvc

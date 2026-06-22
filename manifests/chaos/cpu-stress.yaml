@@ -1,0 +1,37 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cpu-stress
+  labels:
+    app: chaos
+    scenario: cpu-stress
+spec:
+  ttlSecondsAfterFinished: 60
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+      containers:
+      - name: stress
+        image: polinux/stress:latest
+        args:
+        - stress
+        - --cpu
+        - "2"
+        - --timeout
+        - "60s"
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 200m
+            memory: 32Mi
+          limits:
+            cpu: 500m
+            memory: 64Mi
