@@ -69,7 +69,6 @@ script returns.
 
 **Deliverables:**
 - `helm-charts/student-portal/` — `Chart.yaml` · `values.yaml` · `_helpers.tpl` · `configmap.yaml` · `secret.yaml` · `pvc.yaml` · `postgres.yaml` · `backend.yaml` · `frontend.yaml` · `networkpolicy.yaml` · `resourcequota.yaml`
-- `helm-charts/moodle/` — same structure with `mariadb.yaml` and `app.yaml`
 - `helm-charts/library/` — same structure as student-portal
 - `scripts/helm-validate.sh`
 - `scripts/helm-deploy.sh`
@@ -110,10 +109,7 @@ shows each running container's declared CPU and memory requests and limits,
 alongside live `kubectl top` output when the Metrics Server is available.
 
 Quota values were derived from the sum of individual container requests and
-limits, multiplied by 1.5–2× to leave room for a rolling update surge. Moodle's
-quota is sized higher than the other two because PHP-Apache consumes
-significantly more memory per request than a Python Gunicorn worker. Moodle's
-memory limit cap is 3 Gi compared to 2 Gi for the other two namespaces.
+limits, multiplied by 1.5–2× to leave room for a rolling update surge.
 
 **Policy documentation.** The full governance document (`docs/rancher-governance.md`)
 explains the Rancher project structure, how namespaces are assigned to the

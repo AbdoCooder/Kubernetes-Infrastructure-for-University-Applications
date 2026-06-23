@@ -225,12 +225,6 @@ style: |
 </div>
 <div>
 
-### Moodle LMS
-- Courses, assignments, exams
-- Moodle 4.x application
-- MariaDB · 18 Gi storage
-- `moodle.university.local`
-
 <div class="box">
 
 **All three share:**
@@ -264,7 +258,7 @@ Nginx Ingress routing
 Browser
   └─► Nginx Ingress Controller
         ├─► student.university.local ──► student-portal namespace
-        ├─► moodle.university.local  ──► moodle namespace
+        
         └─► library.university.local ──► library namespace
 
 Each namespace:
@@ -287,7 +281,7 @@ Each namespace:
 |------|------|-----------------|
 | `university-cluster` | Control-Plane | API Server, etcd, Scheduler, CoreDNS |
 | `university-cluster-m02` | Worker | Student Portal, Library System |
-| `university-cluster-m03` | Worker | Moodle, Shared workloads |
+| `university-cluster-m03` | Worker | Shared workloads |
 
 <div class="box">
 
@@ -325,7 +319,7 @@ Each namespace:
 3. Waits for all nodes to reach `Ready`
 4. Labels worker nodes
 5. Enables `ingress`, `metrics-server`, `storage-provisioner`
-6. Creates namespaces: `student-portal` `moodle` `library` `monitoring`
+6. Creates namespaces: `student-portal` `library` `monitoring`
 7. Waits for Ingress controller readiness
 
 ---
@@ -446,7 +440,7 @@ helm-charts/<app>/
     └── resourcequota.yaml  ← quota + LimitRange (flag-gated)
 ```
 
-Three identical chart shapes: `student-portal` · `moodle` · `library`
+Three identical chart shapes: `student-portal` · `library`
 
 ---
 
@@ -555,7 +549,7 @@ helm upgrade --install student-portal ./helm-charts/student-portal \
 | Application | Pods | Status | Endpoint |
 |-------------|------|--------|---------|
 | Student Portal | frontend + backend + db | Running | student.university.local |
-| Moodle | app + db | Running | moodle.university.local |
+
 | Library | frontend + backend + db | Running | library.university.local |
 
 ---
@@ -615,7 +609,7 @@ Cross-namespace access: **blocked**.
 | App | CPU limit | Mem limit |
 |-----|-----------|-----------|
 | student-portal | 1200m | 2 Gi |
-| moodle | 2500m | 3 Gi |
+
 | library | 1200m | 2 Gi |
 
 LimitRange sets defaults for any pod that omits resources.
@@ -665,7 +659,7 @@ Access: `https://rancher.university.local`
 
 | Project | Namespaces |
 |---------|-----------|
-| University Apps | `student-portal` · `moodle` · `library` |
+| University Apps | `student-portal` · `library` |
 | Infrastructure | `monitoring` · `ingress-nginx` · `cattle-system` |
 
 ---
@@ -761,7 +755,7 @@ helm upgrade student-portal ... \
 | Namespace | CPU used/hard | Mem used/hard | Pods |
 |-----------|--------------|---------------|------|
 | student-portal | 250m / 500m  | 448Mi / 1Gi   | 3/10 |
-| moodle         | 300m / 600m  | 768Mi / 1.5Gi | 2/10 |
+
 | library        | 250m / 500m  | 448Mi / 1Gi   | 3/10 |
 
 ⚠ warning triggers at ≥ 80% utilisation
@@ -864,7 +858,7 @@ We built a complete cloud-native university platform that demonstrates:
 
 <div class="box">
 
-The platform is ready to host Student Portal, Moodle, and Library System
+The platform is ready to host Student Portal, and Library System
 with persistent data, automatic recovery, and role-based access control.
 
 </div>

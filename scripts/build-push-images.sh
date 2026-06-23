@@ -42,7 +42,6 @@ declare -a IMAGES=(
   "student-portal-backend:${DOCKERFILES}/student-portal/backend:${SRC_ROOT}/student-portal/backend"
   "library-frontend:${DOCKERFILES}/library/frontend:${SRC_ROOT}/library/frontend"
   "library-backend:${DOCKERFILES}/library/backend:${SRC_ROOT}/library/backend"
-  "moodle:${DOCKERFILES}/moodle:${DOCKERFILES}/moodle"
 )
 
 PASS=0; FAIL=0
@@ -110,7 +109,6 @@ build_image() {
   APP=$(echo "$DOCKERFILE_DIR" | awk -F'/' '{print $2}')
   [ -f "${DOCKERFILE_DIR}/nginx.conf" ]       && cp "${DOCKERFILE_DIR}/nginx.conf"       "${CTX}/nginx.conf"
   [ -f "${DOCKERFILE_DIR}/php.ini" ]          && cp "${DOCKERFILE_DIR}/php.ini"           "${CTX}/php.ini"
-  [ -f "${DOCKERFILE_DIR}/moodle-apache.conf" ] && cp "${DOCKERFILE_DIR}/moodle-apache.conf" "${CTX}/moodle-apache.conf"
 
   if docker build \
        -f "${DOCKERFILE_DIR}/Dockerfile" \

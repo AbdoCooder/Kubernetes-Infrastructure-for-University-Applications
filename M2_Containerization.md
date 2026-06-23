@@ -40,12 +40,6 @@ The two Python backends (Django for Student Portal, Flask for Library) use
 are installed in the builder to compile `psycopg2`, but the final runtime image
 only carries `libpq5`. Gunicorn is used as the production WSGI server in both.
 
-Moodle is handled differently because it is a third-party PHP application. An
-`alpine:3.19` stage downloads and extracts the Moodle 4.3.3 tarball, and the
-runtime is `php:8.2-apache` with all required PHP extensions installed. A custom
-`php.ini` injects Moodle's recommended memory and upload size settings, and the
-Apache virtual host blocks direct access to the Moodle data directory.
-
 Every Dockerfile applies the same security baseline: the container process runs
 as a non-root user, no secrets are baked into any layer, `.dockerignore` files
 exclude dev artefacts and `.env` files, and a `HEALTHCHECK` instruction is
@@ -60,7 +54,6 @@ A build-and-push script (`scripts/build-push-images.sh`) supports three modes:
 - `dockerfiles/student-portal/frontend/Dockerfile` + `.dockerignore`
 - `dockerfiles/student-portal/backend/Dockerfile` + `.dockerignore`
 - `dockerfiles/student-portal/nginx.conf`
-- `dockerfiles/moodle/Dockerfile` + `.dockerignore` + `php.ini` + `moodle-apache.conf`
 - `dockerfiles/library/frontend/Dockerfile` + `.dockerignore`
 - `dockerfiles/library/backend/Dockerfile` + `.dockerignore`
 - `dockerfiles/library/nginx.conf`
@@ -87,11 +80,10 @@ encoding) holds all credentials — database passwords, Django/Flask secret keys
 and MariaDB root passwords. A **PersistentVolumeClaim** manifest requests the
 exact storage volumes specified in the requirements document.
 
-The **database deployment** (PostgreSQL for Student Portal and Library, MariaDB
-for Moodle) uses a `Recreate` rollout strategy because ReadWriteOnce PVCs can
+The **database deployment** (PostgreSQL for Student Portal and Library)
+uses a `Recreate` rollout strategy because ReadWriteOnce PVCs can
 only be mounted by one pod at a time. Both liveness and readiness probes are
-declared using database-native health commands (`pg_isready` for PostgreSQL,
-`mysqladmin ping` for MariaDB). The **backend** and **frontend deployments** use
+declared using database-native health commands (`pg_isready` for PostgreSQL). The **backend** and **frontend deployments** use
 `RollingUpdate` so they can be updated with zero downtime.
 
 All services are `ClusterIP` — databases are never exposed outside the cluster.
@@ -108,7 +100,6 @@ using `kubectl exec`.
 
 **Deliverables:**
 - `manifests/student-portal/` — 7 YAML files
-- `manifests/moodle/` — 6 YAML files
 - `manifests/library/` — 7 YAML files
 - `scripts/deploy-manifests.sh`
 - `scripts/validate-endpoints.sh`
@@ -136,8 +127,7 @@ means a compromised pod in the `library` namespace cannot reach the
 caps total CPU and memory consumption, and a `LimitRange` that auto-injects
 default requests and limits into any container that omits them. This prevents
 a single namespace from consuming all node resources and protects the cluster
-from unbounded pod scheduling. Moodle's quota is sized more generously because
-PHP and Apache together require more memory than the Python backends.
+from unbounded pod scheduling.
 
 **Registry secrets.** A script (`scripts/setup-registry-secret.sh`) automates
 the creation of a `regcred` imagePullSecret in all three namespaces. It reads
@@ -159,7 +149,6 @@ and provides a resource tuning reference with a symptom-to-fix table.
 
 **Deliverables:**
 - `manifests/student-portal/network-policy.yaml` + `resource-quota.yaml`
-- `manifests/moodle/network-policy.yaml` + `resource-quota.yaml`
 - `manifests/library/network-policy.yaml` + `resource-quota.yaml`
 - `scripts/setup-registry-secret.sh`
 - `scripts/validate-networking.sh`

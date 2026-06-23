@@ -3,14 +3,14 @@
 # Usage:
 #   ./scripts/helm-deploy.sh [install|upgrade|rollback|uninstall] [app]
 #
-#   app: student-portal | moodle | library | all (default: all)
+#   app: student-portal | library | all (default: all)
 #   action: install | upgrade | rollback | uninstall (default: upgrade)
 #
 # Examples:
 #   ./scripts/helm-deploy.sh                          # upgrade --install all
 #   ./scripts/helm-deploy.sh upgrade library          # upgrade library only
 #   ./scripts/helm-deploy.sh rollback student-portal  # rollback to previous revision
-#   ./scripts/helm-deploy.sh uninstall moodle
+#   ./scripts/helm-deploy.sh uninstall library
 
 set -euo pipefail
 
@@ -23,7 +23,6 @@ TARGET="${2:-all}"
 # ─── namespace mapping ────────────────────────────────────────────────────────
 declare -A NAMESPACES=(
   [student-portal]=student-portal
-  [moodle]=moodle
   [library]=library
 )
 
@@ -98,9 +97,9 @@ require_helm
 
 APPS=()
 if [[ "${TARGET}" == "all" ]]; then
-  APPS=(student-portal moodle library)
+  APPS=(student-portal library)
 else
-  [[ -v NAMESPACES[$TARGET] ]] || fail "Unknown app '${TARGET}'. Use student-portal|moodle|library|all"
+  [[ -v NAMESPACES[$TARGET] ]] || fail "Unknown app '${TARGET}'. Use student-portal|library|all"
   APPS=("${TARGET}")
 fi
 

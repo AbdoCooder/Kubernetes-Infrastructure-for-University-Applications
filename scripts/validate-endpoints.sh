@@ -127,15 +127,6 @@ check_student_portal() {
   check_http    "student-portal" "student-portal-backend-svc"  "8000" "/health/"
 }
 
-check_moodle() {
-  section "Moodle"
-  check_pods  "moodle" "moodle"
-  check_pvcs  "moodle"
-  check_service "moodle" "moodle-db-svc"  "3306"
-  check_service "moodle" "moodle-svc"     "8080"
-  check_http    "moodle" "moodle-svc"     "8080" "/login/index.php"
-}
-
 check_library() {
   section "Library Management System"
   check_pods  "library" "library"
@@ -172,7 +163,6 @@ echo -e "  Date: $(date '+%Y-%m-%d %H:%M:%S')"
 
 check_cluster
 check_student_portal
-check_moodle
 check_library
 print_report
 

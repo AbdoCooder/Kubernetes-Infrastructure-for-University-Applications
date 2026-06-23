@@ -109,7 +109,7 @@ scene_deploy() {
   scene_banner 2 "Deploy All Applications" \
     "helm upgrade --install with --atomic --wait across all three namespaces"
 
-  echo "Deploying student-portal, moodle, and library..."
+  echo "Deploying student-portal and library..."
   echo ""
   run_cmd "${REPO_ROOT}/scripts/helm-deploy.sh upgrade all"
 
@@ -126,7 +126,7 @@ scene_status() {
   scene_banner 3 "Verify Running State" \
     "pods, services, PVCs, and resource quotas for all namespaces"
 
-  for ns in student-portal moodle library; do
+  for ns in student-portal library; do
     divider
     echo -e "  ${TEAL}${BOLD}Namespace: ${ns}${RESET}"
     divider
@@ -290,7 +290,7 @@ echo ""
 echo -e "${NAVY}${BOLD}"
 echo "  ╔══════════════════════════════════════════════════════════════╗"
 echo "  ║   University Kubernetes Platform – Deployment Demo          ║"
-echo "  ║   Student Portal · Moodle · Library System                  ║"
+echo "  ║   Student Portal · Library System                        ║"
 echo "  ╚══════════════════════════════════════════════════════════════╝"
 echo -e "${RESET}"
 echo -e "  ${TEAL}Recording tip:${RESET}  Terminal 120×36 · asciinema rec demo.cast"

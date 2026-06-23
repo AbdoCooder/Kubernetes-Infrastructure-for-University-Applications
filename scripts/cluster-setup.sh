@@ -12,7 +12,7 @@ MEMORY="2g"
 DISK="20g"
 K8S_VERSION="v1.30.0"
 
-NAMESPACES=("student-portal" "moodle" "library" "monitoring")
+NAMESPACES=("student-portal" "library" "monitoring")
 
 # ── Colours ───────────────────────────────────────────────────────────────────
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
@@ -158,7 +158,6 @@ print_summary() {
   echo "  Enable tunnel     : minikube tunnel -p ${CLUSTER_NAME}"
   echo "  Add to /etc/hosts :"
   echo "    127.0.0.1  student.university.local"
-  echo "    127.0.0.1  moodle.university.local"
   echo "    127.0.0.1  library.university.local"
   echo ""
 }

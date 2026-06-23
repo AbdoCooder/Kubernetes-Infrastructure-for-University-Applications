@@ -17,8 +17,8 @@ CHARTS_DIR="${REPO_ROOT}/helm-charts"
 
 WARN_THRESHOLD=80   # percent utilisation that triggers a warning
 
-APPS=(student-portal moodle library)
-declare -A NAMESPACES=([student-portal]=student-portal [moodle]=moodle [library]=library)
+APPS=(student-portal library)
+declare -A NAMESPACES=([student-portal]=student-portal [library]=library)
 
 # ─── helpers ──────────────────────────────────────────────────────────────────
 log()  { echo "[$(date '+%H:%M:%S')] $*"; }

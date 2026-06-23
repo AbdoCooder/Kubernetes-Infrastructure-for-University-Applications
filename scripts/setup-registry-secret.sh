@@ -19,7 +19,7 @@ REGISTRY_PASSWORD="${REGISTRY_PASSWORD:-}"
 REGISTRY_EMAIL="${REGISTRY_EMAIL:-team@university.local}"
 SECRET_NAME="regcred"
 
-NAMESPACES=("student-portal" "moodle" "library")
+NAMESPACES=("student-portal" "library")
 
 GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; CYAN='\033[0;36m'
 BOLD='\033[1m'; NC='\033[0m'
@@ -67,7 +67,6 @@ PATCH='{"spec":{"template":{"spec":{"imagePullSecrets":[{"name":"regcred"}]}}}}'
 DEPLOYMENTS=(
   "student-portal:student-portal-frontend"
   "student-portal:student-portal-backend"
-  "moodle:moodle-app"
   "library:library-frontend"
   "library:library-backend"
 )
@@ -91,7 +90,7 @@ echo "  Verify with:"
 echo "    kubectl get secret regcred -n student-portal -o jsonpath='{.type}'"
 echo ""
 echo "  To remove the secret and revert to local builds:"
-echo "    for ns in student-portal moodle library; do"
+echo "    for ns in student-portal library; do"
 echo "      kubectl delete secret regcred -n \$ns"
 echo "    done"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"

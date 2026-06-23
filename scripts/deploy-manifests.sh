@@ -8,7 +8,7 @@
 # Examples:
 #   ./scripts/deploy-manifests.sh               # deploy all apps
 #   ./scripts/deploy-manifests.sh student-portal
-#   ./scripts/deploy-manifests.sh moodle
+#   ./scripts/deploy-manifests.sh library
 #   ./scripts/deploy-manifests.sh library
 
 set -euo pipefail
@@ -24,7 +24,7 @@ error()   { echo -e "${RED}[ERROR]${NC} $*" >&2; exit 1; }
 section() { echo -e "\n${CYAN}${BOLD}── $* ──${NC}"; }
 
 check_cluster() {
-  kubectl cluster-info &>/dev/null || error "Cannot reach cluster. Run scripts/cluster-setup.sh first."
+  /usr/local/bin/kubectl cluster-info &>/dev/null || error "Cannot reach cluster. Run scripts/cluster-setup.sh first."
 }
 
 apply_app() {
@@ -52,7 +52,7 @@ apply_app() {
     local PATH="${DIR}/${FILE}"
     if [ -f "$PATH" ]; then
       info "Applying ${APP}/${FILE}..."
-      kubectl apply -f "$PATH"
+      /usr/local/bin/kubectl apply -f "$PATH"
     fi
   done
 }
@@ -64,14 +64,14 @@ wait_for_app() {
   section "Waiting for ${APP} pods"
 
   # Wait for each deployment to roll out (timeout: 3 min per deployment)
-  for DEPLOY in $(kubectl get deployments -n "$NS" --no-headers \
+  for DEPLOY in $(/usr/local/bin/kubectl get deployments -n "$NS" --no-headers \
                     -o custom-columns=':metadata.name' 2>/dev/null); do
     info "Waiting for deployment/${DEPLOY} in namespace ${NS}..."
-    if kubectl rollout status deployment/"$DEPLOY" -n "$NS" --timeout=180s; then
+    if /usr/local/bin/kubectl rollout status deployment/"$DEPLOY" -n "$NS" --timeout=180s; then
       info "  ${GREEN}✔${NC} ${DEPLOY} is ready."
     else
       warn "  ${YELLOW}⚠${NC} ${DEPLOY} did not become ready within 3 minutes."
-      warn "  Check: kubectl describe deployment/${DEPLOY} -n ${NS}"
+      warn "  Check: /usr/local/bin/kubectl describe deployment/${DEPLOY} -n ${NS}"
     fi
   done
 }
@@ -82,18 +82,18 @@ print_status() {
 
   echo ""
   info "Pod status for ${APP}:"
-  kubectl get pods -n "$NS" -o wide 2>/dev/null || true
+  /usr/local/bin/kubectl get pods -n "$NS" -o wide 2>/dev/null || true
   echo ""
   info "Services for ${APP}:"
-  kubectl get services -n "$NS" 2>/dev/null || true
+  /usr/local/bin/kubectl get services -n "$NS" 2>/dev/null || true
 }
 
 print_summary() {
   section "Deployment Summary"
   echo ""
-  for APP in student-portal moodle library; do
+  for APP in student-portal library; do
     echo -e "  ${BOLD}${APP}${NC}"
-    kubectl get pods -n "$APP" --no-headers 2>/dev/null \
+    /usr/local/bin/kubectl get pods -n "$APP" --no-headers 2>/dev/null \
       | awk '{printf "    %-45s %s\n", $1, $3}' || echo "    (not deployed)"
     echo ""
   done
@@ -109,19 +109,19 @@ main() {
 
   case "$TARGET" in
     all)
-      for APP in student-portal moodle library; do
+      for APP in student-portal library; do
         apply_app  "$APP"
         wait_for_app "$APP"
         print_status "$APP"
       done
       ;;
-    student-portal|moodle|library)
+    student-portal|library)
       apply_app    "$TARGET"
       wait_for_app "$TARGET"
       print_status "$TARGET"
       ;;
     *)
-      error "Unknown target '${TARGET}'. Use: all | student-portal | moodle | library"
+      error "Unknown target '${TARGET}'. Use: all | student-portal | library"
       ;;
   esac
 

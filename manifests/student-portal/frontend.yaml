@@ -25,7 +25,7 @@ spec:
     spec:
       containers:
       - name: frontend
-        image: universityproject/student-portal-frontend:1.0.0
+        image: youssefwhb200/student-portal-frontend:1.0.0
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 80

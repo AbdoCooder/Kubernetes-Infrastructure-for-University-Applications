@@ -136,15 +136,6 @@ check_student_portal() {
   check_image_pull "student-portal" "student-portal-backend"
 }
 
-check_moodle() {
-  section "moodle – networking"
-  check_netpol    "moodle"
-  check_quota     "moodle"
-  check_dns       "moodle" "component=app"  "moodle-db-svc"
-  check_tcp       "moodle" "component=app"  "moodle-db-svc"  "3306"
-  check_image_pull "moodle" "moodle-app"
-}
-
 check_library() {
   section "library – networking"
   check_netpol    "library"
@@ -159,12 +150,8 @@ check_library() {
 
 check_cross_namespace_isolation() {
   section "Cross-namespace isolation"
-  # student-portal backend must NOT reach moodle's DB
-  check_isolation "student-portal" "component=backend" "moodle-db-svc"           "3306"
   # library backend must NOT reach student-portal's DB
   check_isolation "library"        "component=backend" "student-portal-db-svc"   "5432"
-  # moodle app must NOT reach library's DB
-  check_isolation "moodle"         "component=app"     "library-db-svc"          "5432"
 }
 
 check_coredns() {

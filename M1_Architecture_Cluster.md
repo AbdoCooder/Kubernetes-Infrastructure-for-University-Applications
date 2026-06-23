@@ -31,7 +31,7 @@ We selected three applications that cover the core needs of a university environ
 
 - **Student Portal** – a web application for grades, course registration, and schedules,
   built with a React frontend, a Django backend, and a PostgreSQL database.
-- **Moodle LMS** – the open-source learning management system used for courses,
+-
   assignments, and online exams, backed by MariaDB.
 - **Library Management System** – a system for book inventory, borrowing, and student
   search, using a Flask backend and PostgreSQL.

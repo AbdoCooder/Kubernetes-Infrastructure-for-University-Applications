@@ -14,7 +14,7 @@ kind: ClusterRepo
 metadata:
   name: university-apps
   annotations:
-    field.cattle.io/description: "University project Helm charts (student-portal, moodle, library)"
+    field.cattle.io/description: "University project Helm charts (student-portal, library)"
 spec:
   url: http://host.minikube.internal:8080
   # ── Alternative: deploy directly from the Git repository ───────────────
@@ -46,16 +46,6 @@ metadata:
     kubernetes.io/metadata.name: student-portal
   annotations:
     # Replace placeholders after running rancher-setup.sh and creating the project
-    field.cattle.io/projectId: "<CLUSTER_ID>:<PROJECT_ID>"
-
----
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: moodle
-  labels:
-    kubernetes.io/metadata.name: moodle
-  annotations:
     field.cattle.io/projectId: "<CLUSTER_ID>:<PROJECT_ID>"
 
 ---

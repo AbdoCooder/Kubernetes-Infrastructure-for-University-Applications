@@ -5,7 +5,7 @@
 set -euo pipefail
 
 CLUSTER_NAME="university-cluster"
-NAMESPACES=("student-portal" "moodle" "library" "monitoring")
+NAMESPACES=("student-portal" "library" "monitoring")
 REQUIRED_ADDONS=("ingress" "metrics-server" "storage-provisioner")
 
 PASS=0; FAIL=0

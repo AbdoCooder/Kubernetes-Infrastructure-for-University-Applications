@@ -67,7 +67,7 @@ step_package() {
   log "Packaging charts into ${REPO_DIR}/"
   mkdir -p "${REPO_DIR}"
 
-  for app in student-portal moodle library; do
+  for app in student-portal library; do
     chart="${CHARTS_DIR}/${app}"
     [[ -d "${chart}" ]] || fail "Chart not found: ${chart}"
     helm lint "${chart}" --quiet
@@ -222,7 +222,7 @@ step_validate() {
 
   echo ""
   echo "─── Rancher API apps check ──────────────────────────────────────────────"
-  for ns in student-portal moodle library; do
+  for ns in student-portal library; do
     result=$(rancher_api "/v1/catalog.cattle.io.apps/${ns}" 2>/dev/null || echo "{}")
     if echo "${result}" | python3 -c \
         "import sys,json; d=json.load(sys.stdin); items=d.get('data',[]); [print(f'  {i[\"metadata\"][\"name\"]} → {i[\"spec\"][\"chart\"][\"metadata\"][\"name\"]} {i[\"spec\"][\"chart\"][\"metadata\"].get(\"version\",\"\")}') for i in items]" \
@@ -241,9 +241,9 @@ step_validate() {
   echo "  1. Open ${RANCHER_URL}"
   echo "  2. Navigate to Apps → Charts"
   echo "     → Verify 'university-apps' repository is listed"
-  echo "     → Verify student-portal, moodle, library charts appear"
+  echo "     → Verify student-portal, library charts appear"
   echo "  3. Navigate to Apps → Installed Apps"
-  echo "     → Filter by namespace: student-portal / moodle / library"
+  echo "     → Filter by namespace: student-portal / library"
   echo "     → Verify each release shows status = deployed"
   echo "  4. Navigate to Cluster → Projects/Namespaces"
   echo "     → Verify all three namespaces are in 'University Apps' project"
